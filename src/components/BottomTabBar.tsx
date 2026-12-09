@@ -1,11 +1,11 @@
 import React from 'react';
 import {
   BadgeIndianRupee,
-  CalendarCheck2,
-  CalendarClock,
   Coins,
   Compass,
   IndianRupee,
+  MessageCircle,
+  MessagesSquare,
   PhoneCall,
   PhoneIncoming,
   Radio,
@@ -22,6 +22,7 @@ interface BottomTabBarProps {
   isHostAccount: boolean;
   activeTab: ActiveTab;
   ownerMode: boolean;
+  unreadChatsCount?: number;
   onSelectTab: (tab: ActiveTab) => void;
 }
 
@@ -29,6 +30,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   isHostAccount,
   activeTab,
   ownerMode,
+  unreadChatsCount = 0,
   onSelectTab,
 }) => {
   const items: {
@@ -39,16 +41,16 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   }[] = isHostAccount
     ? [
         { id: 'desk', label: 'Desk', icon: Radio, activeIcon: Wifi },
-        { id: 'callbacks', label: 'Callbacks', icon: CalendarClock, activeIcon: CalendarCheck2 },
+        { id: 'chats', label: 'Chats', icon: MessageCircle, activeIcon: MessagesSquare },
         { id: 'earnings', label: 'Earnings', icon: IndianRupee, activeIcon: BadgeIndianRupee },
-        { id: 'history', label: 'History', icon: PhoneCall, activeIcon: PhoneIncoming },
+        { id: 'calls', label: 'Calls', icon: PhoneCall, activeIcon: PhoneIncoming },
         { id: 'safety', label: 'Safety', icon: Shield, activeIcon: ShieldCheck },
       ]
     : [
         { id: 'discover', label: 'Discover', icon: Compass, activeIcon: Sparkles },
+        { id: 'chats', label: 'Chats', icon: MessageCircle, activeIcon: MessagesSquare },
         { id: 'wallet', label: 'Wallet', icon: Wallet, activeIcon: Coins },
-        { id: 'callbacks', label: 'Callbacks', icon: CalendarClock, activeIcon: CalendarCheck2 },
-        { id: 'history', label: 'History', icon: PhoneCall, activeIcon: PhoneIncoming },
+        { id: 'calls', label: 'Calls', icon: PhoneCall, activeIcon: PhoneIncoming },
         { id: 'safety', label: 'Safety', icon: Shield, activeIcon: ShieldCheck },
       ];
 
@@ -89,6 +91,13 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
                     className="pointer-events-none absolute inset-0 rounded-full bg-[#FF2D55]/40"
                   />
                 )}
+
+                {item.id === 'chats' && unreadChatsCount > 0 && (
+                  <span className="absolute -right-2 -top-1 z-20 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF2D55] px-1 text-[9.5px] font-bold text-white tabular-nums">
+                    {unreadChatsCount > 9 ? '9+' : unreadChatsCount}
+                  </span>
+                )}
+
                 <AnimatePresence mode="popLayout" initial={false}>
                   {isActive ? (
                     <motion.span
@@ -135,4 +144,3 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
     </nav>
   );
 };
-

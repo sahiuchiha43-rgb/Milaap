@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Clock, Mic, Radio, ShieldCheck, Upload, VideoOff } from 'lucide-react';
+import { Camera, Clock, Mic, Radio, Upload, VideoOff } from 'lucide-react';
 import {
   CallbackRequest,
   OwnerHostRecord,
@@ -7,6 +7,7 @@ import {
   PublicUser,
 } from '../types';
 import { compressImageFileToDataUrl } from '../utils/imageUpload';
+import { VerifiedBadge } from './VerifiedBadge';
 
 interface HostStudioViewProps {
   user: PublicUser | null;
@@ -533,7 +534,7 @@ export const HostStudioView: React.FC<HostStudioViewProps> = ({
               <div className="flex items-center justify-between gap-3">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#E11D48]">
                   {vStatus === 'verified' ? (
-                    <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                    <VerifiedBadge size="sm" />
                   ) : (
                     <Clock className="h-4 w-4 text-amber-300" />
                   )}

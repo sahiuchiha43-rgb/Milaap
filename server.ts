@@ -11,6 +11,7 @@ import type {
   CallbackRequest,
   CoinPack,
   CoinPaymentRequest,
+  DirectMessage,
   HostProfile,
   HostVerificationStatus,
   OwnerHostRecord,
@@ -59,6 +60,7 @@ interface StoreState {
   coinPacks: CoinPack[];
   settings: PlatformSettings;
   paymentRequests: CoinPaymentRequest[];
+  directMessages: DirectMessage[];
   ownerAdminHash?: string;
   ownerAdminSalt?: string;
 }
@@ -303,6 +305,7 @@ function loadStore(): StoreState {
           ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
         },
         paymentRequests: Array.isArray(parsed.paymentRequests) ? parsed.paymentRequests : [],
+        directMessages: Array.isArray(parsed.directMessages) ? parsed.directMessages : [],
         ownerAdminHash:
           typeof parsed.ownerAdminHash === 'string' ? parsed.ownerAdminHash : undefined,
         ownerAdminSalt:
@@ -323,6 +326,7 @@ function loadStore(): StoreState {
     coinPacks: [...DEFAULT_COIN_PACKS],
     settings: { ...DEFAULT_SETTINGS },
     paymentRequests: [],
+    directMessages: [],
   };
 }
 
@@ -776,6 +780,9 @@ app.get('/api/me', (req, res) => {
     .slice(0, 30);
   const payouts = store.payouts.filter((p) => p.userId === user.id).slice(0, 30);
   const paymentRequests = store.paymentRequests.filter((p) => p.userId === user.id).slice(0, 20);
+  const directMessages = store.directMessages
+    .filter((m) => m.senderId === user.id || m.receiverId === user.id)
+    .slice(-300);
 
   res.json({
     user: toPublicUser(user),
@@ -785,6 +792,7 @@ app.get('/api/me', (req, res) => {
     callbacks,
     payouts,
     paymentRequests,
+    directMessages,
   });
 });
 
@@ -1231,6 +1239,67 @@ app.post('/api/reports', (req, res) => {
   saveStore();
 
   res.status(201).json({ report });
+});
+
+app.get('/api/chats', (req, res) => {
+  const user = extractBearerUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
+  }
+  const directMessages = store.directMessages
+    .filter((m) => m.senderId === user.id || m.receiverId === user.id)
+    .slice(-300);
+  res.json({ directMessages });
+});
+
+app.post('/api/chats/:peerUserId', (req, res) => {
+  const user = extractBearerUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'Please sign in to send messages.' });
+    return;
+  }
+
+  const peerUserId = sanitizeText(req.params.peerUserId, 80);
+  const text = sanitizeText(req.body?.text, 500);
+  if (!peerUserId || !text) {
+    res.status(400).json({ error: 'Please enter a message before sending.' });
+    return;
+  }
+  if (peerUserId === user.id) {
+    res.status(400).json({ error: 'You cannot message yourself.' });
+    return;
+  }
+
+  const peerHost = store.hosts.find((h) => h.ownerUserId === peerUserId);
+  const peerAccount = store.users.find((u) => u.id === peerUserId);
+  const receiverName = peerHost?.displayName || peerAccount?.name;
+
+  if (!receiverName) {
+    res.status(404).json({ error: 'Recipient not found.' });
+    return;
+  }
+
+  const message: DirectMessage = {
+    id: `dm_${crypto.randomUUID()}`,
+    senderId: user.id,
+    senderName: user.name,
+    receiverId: peerUserId,
+    receiverName,
+    text,
+    sentAt: new Date().toISOString(),
+  };
+
+  store.directMessages.push(message);
+  if (store.directMessages.length > 2000) {
+    store.directMessages = store.directMessages.slice(-2000);
+  }
+  saveStore();
+
+  sendToUser(peerUserId, { type: 'dm:new', message });
+  sendToUser(user.id, { type: 'dm:new', message });
+
+  res.status(201).json({ message });
 });
 
 // Owner / Admin Routes

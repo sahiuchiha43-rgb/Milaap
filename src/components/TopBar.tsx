@@ -3,8 +3,8 @@ import { Coins, LogIn, Moon, Power, Radio, Sun } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HostProfile, PublicUser } from '../types';
 
-export type ViewerTab = 'discover' | 'wallet' | 'callbacks' | 'history' | 'safety';
-export type HostTab = 'desk' | 'callbacks' | 'earnings' | 'history' | 'safety';
+export type ViewerTab = 'discover' | 'chats' | 'wallet' | 'calls' | 'safety';
+export type HostTab = 'desk' | 'chats' | 'earnings' | 'calls' | 'safety';
 export type ActiveTab = ViewerTab | HostTab;
 
 interface TopBarProps {

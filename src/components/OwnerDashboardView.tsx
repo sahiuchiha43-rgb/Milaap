@@ -6,7 +6,6 @@ import {
   QrCode,
   RefreshCw,
   Shield,
-  ShieldCheck,
   Sliders,
   Trash2,
   Upload,
@@ -21,6 +20,7 @@ import {
 } from '../types';
 import { compressImageFileToDataUrl } from '../utils/imageUpload';
 import { UpiQrCode } from './UpiQrCode';
+import { VerifiedBadge } from './VerifiedBadge';
 
 interface OwnerDashboardViewProps {
   authToken: string | null;
@@ -1216,9 +1216,9 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleVerifyHost(h.id, 'verified')}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A84FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0070E0]"
                         >
-                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <VerifiedBadge size="xs" />
                           <span>Verify Host</span>
                         </button>
                         <button

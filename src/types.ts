@@ -155,6 +155,16 @@ export interface ChatMessage {
   sentAt: string;
 }
 
+export interface DirectMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  receiverId: string;
+  receiverName: string;
+  text: string;
+  sentAt: string;
+}
+
 export interface SafetyReport {
   id: string;
   reporterId: string;

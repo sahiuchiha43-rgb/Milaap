@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
-import { Calendar, Flag, Phone, ShieldCheck, Star, Video, X } from 'lucide-react';
+import { Calendar, Flag, Heart, MessageCircle, Phone, Star, Video, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CallMode, HostProfile } from '../types';
+import { VerifiedBadge } from './VerifiedBadge';
 
 interface HostDetailModalProps {
   host: HostProfile;
   isOwnHost: boolean;
+  isFavorite?: boolean;
+  onToggleFavorite?: (hostId: string) => void;
   onClose: () => void;
   onCall: (host: HostProfile, mode: CallMode) => void;
+  onChatHost: (host: HostProfile) => void;
   onRequestCallback: (host: HostProfile) => void;
   onReportHost: (host: HostProfile) => void;
 }
@@ -15,8 +19,11 @@ interface HostDetailModalProps {
 export const HostDetailModal: React.FC<HostDetailModalProps> = ({
   host,
   isOwnHost,
+  isFavorite = false,
+  onToggleFavorite,
   onClose,
   onCall,
+  onChatHost,
   onRequestCallback,
   onReportHost,
 }) => {
@@ -83,8 +90,8 @@ export const HostDetailModal: React.FC<HostDetailModalProps> = ({
                   {host.displayName}
                 </h2>
                 {host.verificationStatus === 'verified' && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400">
-                    <ShieldCheck className="h-4 w-4" />
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-400">
+                    <VerifiedBadge size="sm" />
                     <span>Verified</span>
                   </span>
                 )}
@@ -118,6 +125,15 @@ export const HostDetailModal: React.FC<HostDetailModalProps> = ({
 
               {!isOwnHost && (
                 <div className="flex flex-wrap items-center gap-2.5">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => onChatHost(host)}
+                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 text-[#FF2D55]" />
+                    <span>Chat</span>
+                  </motion.button>
                   {host.isOnline && !host.isBusy ? (
                     <>
                       <motion.button
@@ -149,7 +165,24 @@ export const HostDetailModal: React.FC<HostDetailModalProps> = ({
                       className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#FF2D55] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#E11D48] transition-colors"
                     >
                       <Calendar className="h-3.5 w-3.5" />
-                      <span>Schedule Callback Request</span>
+                      <span>Schedule Callback</span>
+                    </motion.button>
+                  )}
+
+                  {onToggleFavorite && (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.92 }}
+                      onClick={() => onToggleFavorite(host.id)}
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[14px] border border-white/10 px-3 py-2.5 text-xs text-[#9A9AA4] hover:text-white transition-colors"
+                      title={isFavorite ? 'Remove favorite' : 'Save favorite'}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${
+                          isFavorite ? 'fill-[#FF2D55] text-[#FF2D55]' : ''
+                        }`}
+                      />
+                      <span>{isFavorite ? 'Saved' : 'Save'}</span>
                     </motion.button>
                   )}
 

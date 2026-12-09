@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Radio, Search, Users, Video } from 'lucide-react';
+import { Coins, Heart, MessageCircle, Radio, Search, Users, Video } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AuthModal } from './components/AuthModal';
 import { BottomTabBar } from './components/BottomTabBar';
 import { CallbackModal } from './components/CallbackModal';
-import { CallbacksView } from './components/CallbacksView';
-import { CallHistoryView } from './components/CallHistoryView';
+import { CallsHubView } from './components/CallsHubView';
+import { ChatHubView } from './components/ChatHubView';
 import { HeroSection } from './components/HeroSection';
 import { HostCard } from './components/HostCard';
 import { HostDetailModal } from './components/HostDetailModal';
@@ -20,6 +20,7 @@ import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { ReportModal } from './components/ReportModal';
 import { SafetyView } from './components/SafetyView';
 import { ActiveTab, TopBar } from './components/TopBar';
+import { VerifiedBadge } from './components/VerifiedBadge';
 import { WalletView } from './components/WalletView';
 import {
   CallbackRequest,
@@ -28,6 +29,7 @@ import {
   ChatMessage,
   CoinPack,
   CoinPaymentRequest,
+  DirectMessage,
   HostProfile,
   OwnerHostRecord,
   PayoutRequest,
@@ -62,11 +64,29 @@ export default function App() {
   const [callbacks, setCallbacks] = useState<CallbackRequest[]>([]);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
   const [paymentRequests, setPaymentRequests] = useState<CoinPaymentRequest[]>([]);
+  const [directMessages, setDirectMessages] = useState<DirectMessage[]>([]);
+  const [selectedChatPeerId, setSelectedChatPeerId] = useState<string | null>(null);
+  const [unreadChatsCount, setUnreadChatsCount] = useState(0);
 
-  // Discovery filters
-  const [availabilityFilter, setAvailabilityFilter] = useState<'all' | 'online' | 'video'>('all');
+  // Discovery filters & favorites
+  const [availabilityFilter, setAvailabilityFilter] = useState<'all' | 'online' | 'video' | 'saved'>('all');
   const [languageFilter, setLanguageFilter] = useState<string>('All');
+  const [topicFilter, setTopicFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [favoriteHostIds, setFavoriteHostIds] = useState<string[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = window.localStorage.getItem('milaap_favorites');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return [];
+  });
 
   // Modals & notifications
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -81,6 +101,7 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
   const userRef = useRef<PublicUser | null>(null);
+  const activeTabRef = useRef<ActiveTab>('discover');
   const signalHandlerRef = useRef<((ev: WebRtcSignalEvent) => void) | null>(null);
   const directoryRef = useRef<HTMLElement | null>(null);
 
@@ -89,6 +110,13 @@ export default function App() {
   useEffect(() => {
     userRef.current = user;
   }, [user]);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+    if (activeTab === 'chats') {
+      setUnreadChatsCount(0);
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('light', theme === 'light');
@@ -140,6 +168,7 @@ export default function App() {
     setCallbacks(data.callbacks || []);
     setPayouts(data.payouts || []);
     setPaymentRequests(data.paymentRequests || []);
+    setDirectMessages(data.directMessages || []);
   }, []);
 
   // Connect WebSocket when authenticated
@@ -278,6 +307,17 @@ export default function App() {
       } else if (type === 'call:chat') {
         const msg = data.message as ChatMessage;
         setChatMessages((prev) => [...prev, msg]);
+      } else if (type === 'dm:new') {
+        const msg = data.message as DirectMessage;
+        setDirectMessages((prev) =>
+          prev.some((existing) => existing.id === msg.id) ? prev : [...prev, msg]
+        );
+        if (msg.senderId !== userRef.current?.id) {
+          if (activeTabRef.current !== 'chats') {
+            setUnreadChatsCount((c) => c + 1);
+          }
+          showToast(`New message from ${msg.senderName}`);
+        }
       } else if (
         type === 'webrtc:offer' ||
         type === 'webrtc:answer' ||
@@ -321,8 +361,54 @@ export default function App() {
     setCallbacks([]);
     setPayouts([]);
     setPaymentRequests([]);
+    setDirectMessages([]);
+    setSelectedChatPeerId(null);
+    setUnreadChatsCount(0);
     setLiveCall(null);
     setActiveTab('discover');
+  };
+
+  const handleChatHost = (host: HostProfile) => {
+    setSelectedHost(null);
+    if (!authToken || !user) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setSelectedChatPeerId(host.ownerUserId);
+    setOwnerMode(false);
+    setActiveTab('chats');
+  };
+
+  const handleSendDirectMessage = async (peerUserId: string, text: string) => {
+    if (!authToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const res = await fetch(`/api/chats/${encodeURIComponent(peerUserId)}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to send message.');
+    const msg = data.message as DirectMessage;
+    setDirectMessages((prev) =>
+      prev.some((existing) => existing.id === msg.id) ? prev : [...prev, msg]
+    );
+  };
+
+  const handleInstantMatch = () => {
+    const liveCandidate = hosts.find(
+      (h) => h.isOnline && !h.isBusy && (!user || h.ownerUserId !== user.id)
+    );
+    if (!liveCandidate) {
+      directoryRef.current?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    setSelectedHost(liveCandidate);
   };
 
   const handleStartCall = (host: HostProfile, mode: CallMode) => {
@@ -527,10 +613,30 @@ export default function App() {
     }
   };
 
+  const handleToggleFavorite = (hostId: string) => {
+    setFavoriteHostIds((prev) => {
+      const next = prev.includes(hostId)
+        ? prev.filter((id) => id !== hostId)
+        : [...prev, hostId];
+      try {
+        window.localStorage.setItem('milaap_favorites', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const availableLanguages = useMemo(() => {
     const langs = new Set<string>(['All']);
     hosts.forEach((h) => h.languages.forEach((l) => langs.add(l)));
     return Array.from(langs);
+  }, [hosts]);
+
+  const availableTopics = useMemo(() => {
+    const topics = new Set<string>(['All']);
+    hosts.forEach((h) => h.topics.forEach((t) => topics.add(t)));
+    return Array.from(topics).slice(0, 8);
   }, [hosts]);
 
   const filteredHosts = useMemo(() => {
@@ -539,7 +645,9 @@ export default function App() {
       .filter((h) => {
         if (availabilityFilter === 'online' && !h.isOnline) return false;
         if (availabilityFilter === 'video' && !h.supportsVideo) return false;
+        if (availabilityFilter === 'saved' && !favoriteHostIds.includes(h.id)) return false;
         if (languageFilter !== 'All' && !h.languages.includes(languageFilter)) return false;
+        if (topicFilter !== 'All' && !h.topics.includes(topicFilter)) return false;
         if (q) {
           const haystack = `${h.displayName} ${h.city} ${h.headline} ${h.topics.join(' ')} ${h.languages.join(' ')}`.toLowerCase();
           if (!haystack.includes(q)) return false;
@@ -547,7 +655,7 @@ export default function App() {
         return true;
       })
       .sort((a, b) => Number(b.isOnline) - Number(a.isOnline));
-  }, [hosts, availabilityFilter, languageFilter, searchQuery]);
+  }, [hosts, availabilityFilter, languageFilter, topicFilter, searchQuery, favoriteHostIds]);
 
   const onlineCount = useMemo(() => hosts.filter((h) => h.isOnline).length, [hosts]);
 
@@ -626,23 +734,59 @@ export default function App() {
                 {!isHostAccount && activeTab === 'discover' && (
                   <>
                     <HeroSection
+                      hosts={hosts}
                       onlineCount={onlineCount}
-                      totalHosts={hosts.length}
                       isSignedIn={Boolean(user)}
-                      onExploreClick={() =>
-                        directoryRef.current?.scrollIntoView({ behavior: 'smooth' })
-                      }
+                      onSelectStoryHost={setSelectedHost}
+                      onInstantMatch={handleInstantMatch}
+                      onOpenChats={() => {
+                        setOwnerMode(false);
+                        setActiveTab('chats');
+                      }}
                       onSignInClick={() => setAuthModalOpen(true)}
                     />
 
                     <section ref={directoryRef} className="mx-auto max-w-[1280px] px-5 sm:px-6 pb-12">
-                      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+                      {/* Visitor Welcome & Platform Perks Strip */}
+                      <div className="ios-glass mb-8 grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-[22px] p-4 sm:p-5">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FF2D55]/15 text-[#FF2D55]">
+                            <Coins className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-[#F5F5F7]">50 Free Welcome Coins</p>
+                            <p className="text-[11px] text-[#9A9AA4]">Instant bonus on free sign-up</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-500/15">
+                            <VerifiedBadge size="md" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-[#F5F5F7]">Blue-Tick Verified Creators</p>
+                            <p className="text-[11px] text-[#9A9AA4]">Real selfie-checked hosts only</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-400">
+                            <MessageCircle className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-[#F5F5F7]">Chat First, Call Anytime</p>
+                            <p className="text-[11px] text-[#9A9AA4]">Text free, pay only for live minutes</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
                         <div>
                           <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F5F5F7]">
-                            Creators & Conversational Hosts
+                            Live Creators & Chat Rooms
                           </h2>
                           <p className="mt-1 text-xs text-[#9A9AA4]">
-                            Dial any live online host directly or request a scheduled callback.
+                            Message anyone first or connect live over audio and video.
                           </p>
                         </div>
 
@@ -659,12 +803,13 @@ export default function App() {
                             />
                           </div>
 
-                          <div className="flex items-center gap-1 rounded-xl bg-[#16161D]/80 p-1 border border-white/12 backdrop-blur-xl">
+                          <div className="flex items-center gap-1 rounded-xl bg-[#16161D]/80 p-1 border border-white/12 backdrop-blur-xl overflow-x-auto">
                             {(
                               [
                                 { id: 'all', label: 'All', icon: Users },
                                 { id: 'online', label: `Online (${onlineCount})`, icon: Radio },
-                                { id: 'video', label: 'Video Ready', icon: Video },
+                                { id: 'video', label: 'Video', icon: Video },
+                                { id: 'saved', label: `Saved (${favoriteHostIds.length})`, icon: Heart },
                               ] as const
                             ).map((seg) => {
                               const SegIcon = seg.icon;
@@ -717,6 +862,30 @@ export default function App() {
                         </div>
                       </div>
 
+                      {/* Topic Vibe Selector Strip */}
+                      {availableTopics.length > 1 && (
+                        <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-1">
+                          {availableTopics.map((topic) => {
+                            const active = topicFilter === topic;
+                            return (
+                              <motion.button
+                                key={topic}
+                                type="button"
+                                whileTap={{ scale: 0.94 }}
+                                onClick={() => setTopicFilter(topic)}
+                                className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                                  active
+                                    ? 'bg-[#FF2D55]/20 text-[#FF2D55] border border-[#FF2D55]/35'
+                                    : 'border border-white/10 bg-white/[0.04] text-[#9A9AA4] hover:text-white'
+                                }`}
+                              >
+                                {topic === 'All' ? 'All Vibes' : topic}
+                              </motion.button>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       {loadingBootstrap ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                           {[1, 2, 3].map((n) => (
@@ -729,13 +898,16 @@ export default function App() {
                       ) : filteredHosts.length === 0 ? (
                         <div className="ios-glass rounded-[24px] p-12 text-center">
                           <p className="text-sm text-[#9A9AA4]">
-                            No hosts match your current filter.
+                            {availabilityFilter === 'saved'
+                              ? 'No saved creators yet. Tap the heart icon on any creator card to bookmark them.'
+                              : 'No hosts match your current filter.'}
                           </p>
                           <button
                             type="button"
                             onClick={() => {
                               setAvailabilityFilter('all');
                               setLanguageFilter('All');
+                              setTopicFilter('All');
                               setSearchQuery('');
                             }}
                             className="mt-4 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10"
@@ -751,7 +923,10 @@ export default function App() {
                               host={host}
                               index={idx}
                               isOwnHost={Boolean(user && host.ownerUserId === user.id)}
+                              isFavorite={favoriteHostIds.includes(host.id)}
+                              onToggleFavorite={handleToggleFavorite}
                               onCall={handleStartCall}
+                              onChatHost={handleChatHost}
                               onRequestCallback={handleRequestCallback}
                               onSelectHost={setSelectedHost}
                             />
@@ -760,6 +935,19 @@ export default function App() {
                       )}
                     </section>
                   </>
+                )}
+
+                {activeTab === 'chats' && (
+                  <ChatHubView
+                    user={user}
+                    hosts={hosts}
+                    messages={directMessages}
+                    selectedPeerId={selectedChatPeerId}
+                    onSelectPeer={setSelectedChatPeerId}
+                    onSendMessage={handleSendDirectMessage}
+                    onCallHost={handleStartCall}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                  />
                 )}
 
                 {!isHostAccount && activeTab === 'wallet' && (
@@ -803,18 +991,11 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === 'callbacks' && (
-                  <CallbacksView
+                {activeTab === 'calls' && (
+                  <CallsHubView
                     portal={isHostAccount ? 'host' : 'viewer'}
                     user={user}
                     callbacks={callbacks}
-                    onOpenAuth={() => setAuthModalOpen(true)}
-                  />
-                )}
-
-                {activeTab === 'history' && (
-                  <CallHistoryView
-                    user={user}
                     calls={calls}
                     onOpenAuth={() => setAuthModalOpen(true)}
                   />
@@ -827,36 +1008,43 @@ export default function App() {
         </main>
 
         <footer className="border-t border-white/10 bg-[#08080C]/80 pb-24">
-          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-5 sm:px-6 py-6 text-xs text-[#9A9AA4]">
-            <span>Milaap · 18+ Paid Audio & Video Conversations</span>
-            <div className="flex items-center gap-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setOwnerMode(false);
-                  setActiveTab('safety');
-                }}
-                className="hover:text-white transition-colors"
-              >
-                Community Standards
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOwnerMode(false);
-                  setActiveTab(isHostAccount ? 'earnings' : 'wallet');
-                }}
-                className="hover:text-white transition-colors"
-              >
-                {isHostAccount ? 'Earnings & Payouts' : 'Wallet'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOwnerMode(true)}
-                className="hover:text-white transition-colors"
-              >
-                Owner Console
-              </button>
+          <div className="mx-auto max-w-[1280px] px-5 sm:px-6 py-6 text-xs text-[#9A9AA4]">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <span>Milaap · 18+ Live Social Chat, Audio & Video</span>
+              <div className="flex items-center gap-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOwnerMode(false);
+                    setActiveTab('safety');
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  Community Standards
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOwnerMode(false);
+                    setActiveTab(isHostAccount ? 'earnings' : 'wallet');
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  {isHostAccount ? 'Earnings & Payouts' : 'Wallet'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOwnerMode(true)}
+                  className="hover:text-white transition-colors"
+                >
+                  Owner Console
+                </button>
+              </div>
+            </div>
+            <div className="mt-4 border-t border-white/[0.06] pt-3 text-center">
+              <p className="text-[11px] font-medium text-[#9A9AA4]/85 tracking-wide">
+                Created &amp; Owned with Respect by Anjali Kushwah
+              </p>
             </div>
           </div>
         </footer>
@@ -865,6 +1053,7 @@ export default function App() {
           isHostAccount={isHostAccount}
           activeTab={activeTab}
           ownerMode={ownerMode}
+          unreadChatsCount={unreadChatsCount}
           onSelectTab={(tab) => {
             setOwnerMode(false);
             setActiveTab(tab);
@@ -885,8 +1074,11 @@ export default function App() {
             <HostDetailModal
               host={selectedHost}
               isOwnHost={Boolean(user && selectedHost.ownerUserId === user.id)}
+              isFavorite={favoriteHostIds.includes(selectedHost.id)}
+              onToggleFavorite={handleToggleFavorite}
               onClose={() => setSelectedHost(null)}
               onCall={handleStartCall}
+              onChatHost={handleChatHost}
               onRequestCallback={handleRequestCallback}
               onReportHost={(host) => {
                 setSelectedHost(null);

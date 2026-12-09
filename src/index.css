@@ -16,10 +16,10 @@
   }
 
   body {
-    background-color: #060609;
+    background-color: #07070d;
     background-image:
-      radial-gradient(ellipse 75% 45% at 50% -10%, rgba(255, 45, 85, 0.14), transparent 70%),
-      radial-gradient(ellipse 60% 35% at 88% 8%, rgba(96, 165, 250, 0.08), transparent 70%);
+      radial-gradient(ellipse 80% 50% at 20% -8%, rgba(255, 45, 85, 0.16), transparent 68%),
+      radial-gradient(ellipse 65% 42% at 88% 6%, rgba(124, 58, 237, 0.14), transparent 68%);
     background-attachment: fixed;
     color: #f5f5f7;
     letter-spacing: -0.011em;
@@ -38,17 +38,21 @@ html.light {
 }
 
 html.light body {
-  background-color: #f2f2f7;
+  background-color: #f4f3f9;
   background-image:
-    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(255, 45, 85, 0.10), transparent 70%),
-    radial-gradient(ellipse 60% 35% at 88% 8%, rgba(59, 130, 246, 0.09), transparent 70%);
+    radial-gradient(ellipse 80% 50% at 18% -8%, rgba(255, 45, 85, 0.10), transparent 68%),
+    radial-gradient(ellipse 65% 42% at 88% 6%, rgba(124, 58, 237, 0.10), transparent 68%);
   color: #1c1c1e;
 }
 
+.story-ring {
+  background: linear-gradient(135deg, #ff2d55 0%, #a855f7 55%, #fb923c 100%);
+}
+
 .ios-glass {
-  background: rgba(26, 26, 33, 0.76);
-  backdrop-filter: blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  background: rgba(24, 24, 34, 0.78);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
   border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
@@ -57,7 +61,7 @@ html.light body {
 }
 
 html.light .ios-glass {
-  background: rgba(255, 255, 255, 0.84);
+  background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
   border: 1px solid rgba(0, 0, 0, 0.08);
@@ -97,7 +101,7 @@ html.light :is(
   [class*="bg-[#060609]"],
   [class*="bg-[#0D0C10]"]
 ):not([data-keep-dark="true"]):not([data-keep-dark="true"] *) {
-  background-color: #f2f2f7;
+  background-color: #f4f3f9;
 }
 
 html.light [class*="bg-[#08080C]"]:not([data-keep-dark="true"]):not([data-keep-dark="true"] *) {
@@ -109,7 +113,7 @@ html.light :is(
   [class*="bg-[#121218]"],
   [class*="bg-[#121219]"]
 ):not([data-keep-dark="true"]):not([data-keep-dark="true"] *) {
-  background-color: rgba(249, 249, 251, 0.88);
+  background-color: rgba(249, 249, 253, 0.88);
 }
 
 html.light :is(
@@ -129,8 +133,10 @@ html.light :is(
 html.light :is(
   [class*="bg-white/5"],
   [class*="bg-white/[0.04]"],
+  [class*="bg-white/[0.06]"],
   [class*="bg-white/[0.02]"],
-  [class*="bg-black/40"]
+  [class*="bg-black/40"],
+  [class*="bg-black/25"]
 ):not([data-keep-dark="true"]):not([data-keep-dark="true"] *) {
   background-color: rgba(0, 0, 0, 0.045);
 }

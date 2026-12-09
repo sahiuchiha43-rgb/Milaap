@@ -1,65 +1,126 @@
 import React from 'react';
-import { ArrowRight, Video } from 'lucide-react';
+import { MessageCircle, Sparkles, Video, Zap } from 'lucide-react';
 import { motion } from 'motion/react';
+import { HostProfile } from '../types';
 
 interface HeroSectionProps {
+  hosts: HostProfile[];
   onlineCount: number;
-  totalHosts: number;
   isSignedIn: boolean;
-  onExploreClick: () => void;
+  onSelectStoryHost: (host: HostProfile) => void;
+  onInstantMatch: () => void;
+  onOpenChats: () => void;
   onSignInClick: () => void;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
+  hosts,
   onlineCount,
-  totalHosts,
   isSignedIn,
-  onExploreClick,
+  onSelectStoryHost,
+  onInstantMatch,
+  onOpenChats,
   onSignInClick,
 }) => {
+  const storyHosts = [...hosts]
+    .sort((a, b) => Number(b.isOnline) - Number(a.isOnline))
+    .slice(0, 8);
+
   return (
-    <section className="mx-auto max-w-[1280px] px-5 sm:px-6 pt-8 pb-10">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+    <section className="mx-auto max-w-[1280px] px-5 sm:px-6 pt-5 pb-8">
+      {/* Live Social Story Circles Strip */}
+      {storyHosts.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          className="mb-6 flex items-center gap-4 overflow-x-auto pb-2"
+        >
+          {storyHosts.map((host, idx) => (
+            <motion.button
+              key={host.id}
+              type="button"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: Math.min(idx * 0.03, 0.2), duration: 0.2 }}
+              whileTap={{ scale: 0.92 }}
+              onClick={() => onSelectStoryHost(host)}
+              className="group flex shrink-0 flex-col items-center gap-1.5 text-center focus-visible:outline-none"
+            >
+              <div
+                className={`rounded-full p-[2.5px] transition-transform duration-200 group-hover:scale-105 ${
+                  host.isOnline ? 'story-ring' : 'bg-white/15'
+                }`}
+              >
+                <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-[#07070D] bg-[#1D1A24]">
+                  {host.avatarUrl ? (
+                    <img
+                      src={host.avatarUrl}
+                      alt={host.displayName}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      data-keep-dark="true"
+                      className="flex h-full w-full items-center justify-center text-sm font-bold text-white"
+                    >
+                      {host.displayName.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <span className="max-w-[68px] truncate text-[11px] font-medium text-[#E5E5EA]">
+                {host.displayName.split(' ')[0]}
+              </span>
+            </motion.button>
+          ))}
+        </motion.div>
+      )}
+
+      {/* Social Lounge Hero */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-          className="lg:col-span-6 flex flex-col justify-center py-2"
+          className="lg:col-span-6 flex flex-col justify-center py-1"
         >
-          <p className="text-[13px] font-semibold text-[#FF2D55] tracking-[-0.01em] mb-2.5">
-            1-on-1 Live Audio & Video · India & Global
+          <p className="text-[13px] font-semibold text-[#FF2D55] tracking-[-0.01em] mb-2">
+            Social Voice, Chat & Live Video Lounge
           </p>
-          <h1 className="font-display text-[34px] sm:text-5xl font-bold tracking-[-0.03em] text-[#F5F5F7] leading-[1.08] text-balance mb-4">
-            Real voices, private video calls, billed clearly by the minute.
+          <h1 className="font-display text-[32px] sm:text-5xl font-bold tracking-[-0.03em] text-[#F5F5F7] leading-[1.08] text-balance mb-3.5">
+            Meet real voices. Chat first, or go live anytime.
           </h1>
-          <p className="text-[15px] sm:text-base text-[#AEAEB8] leading-[1.5] tracking-[-0.011em] max-w-xl mb-7">
-            Connect directly with verified female hosts and conversational creators for unhurried voice chats, music sessions, language fluency, and evening company. Top up coins once and pay only for the minutes you talk.
+          <p className="text-[15px] sm:text-base text-[#AEAEB8] leading-[1.5] tracking-[-0.011em] max-w-xl mb-6">
+            Send a quick message to break the ice, enjoy cozy late-night audio rooms, or switch to private HD video with verified creators whenever you feel like talking.
           </p>
 
-          <div className="flex flex-wrap items-center gap-5">
+          <div className="flex flex-wrap items-center gap-3.5">
             <motion.button
               type="button"
               whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={onExploreClick}
-              className="inline-flex min-h-[44px] items-center gap-2.5 rounded-[14px] bg-[#FF2D55] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#FF2D55]/25 transition-colors hover:bg-[#E11D48] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              whileTap={{ scale: 0.95 }}
+              onClick={onInstantMatch}
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#FF2D55] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#FF2D55]/30 transition-colors hover:bg-[#E11D48] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              <span>Browse Creators</span>
-              <ArrowRight className="h-4 w-4" />
+              <Zap className="h-4 w-4" />
+              <span>{onlineCount > 0 ? 'Instant Live Match' : 'Explore Creators'}</span>
             </motion.button>
-            {!isSignedIn && (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                onClick={onSignInClick}
-                className="min-h-[44px] px-2 text-sm font-medium text-[#F5F5F7] underline decoration-white/30 underline-offset-4 hover:decoration-[#FF2D55] transition-colors whitespace-nowrap shrink-0"
-              >
-                Create Account
-              </motion.button>
-            )}
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={isSignedIn ? onOpenChats : onSignInClick}
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
+            >
+              <MessageCircle className="h-4 w-4 text-[#FF2D55]" />
+              <span>{isSignedIn ? 'Open Chats' : 'Join Free'}</span>
+            </motion.button>
           </div>
         </motion.div>
 
+        {/* Right Showcase with Live Chat Bubble Preview */}
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -68,71 +129,44 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         >
           <div
             data-keep-dark="true"
-            className="relative h-72 sm:h-96 lg:h-full min-h-[340px] w-full overflow-hidden rounded-[26px] border border-white/15 bg-[#16161D] shadow-2xl"
+            className="relative h-72 sm:h-96 lg:h-full min-h-[320px] w-full overflow-hidden rounded-[26px] border border-white/15 bg-[#16161D] shadow-2xl"
           >
             <img
               src="/src/assets/images/hero_social_video_call_1796816489123.jpg"
-              alt="Creator smiling during an evening one-on-one video call"
+              alt="Creator smiling during a live evening chat and video call"
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-            <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-4 rounded-2xl border border-white/15 bg-black/45 p-3.5 backdrop-blur-xl">
-              <div>
-                <p className="text-sm font-semibold text-white">Ananya Sharma</p>
-                <p className="text-xs text-white/80">
-                  Mumbai · Hindi & English · Audio 15/min · Video 35/min
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+
+            {/* Floating Social Chat Preview Bubbles */}
+            <div className="absolute bottom-4 left-4 right-4 space-y-2.5">
+              <motion.div
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.14, duration: 0.25 }}
+                className="max-w-[85%] rounded-2xl rounded-bl-md border border-white/15 bg-black/55 px-3.5 py-2 backdrop-blur-xl"
+              >
+                <p className="text-[11px] font-semibold text-[#FF2D55]">Ananya Sharma · Mumbai</p>
+                <p className="text-xs text-white/95">
+                  &ldquo;Hey! Up for some music & late-night conversation?&rdquo;
                 </p>
+              </motion.div>
+
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-black/50 px-3.5 py-2.5 backdrop-blur-xl">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90">
+                  <Sparkles className="h-3.5 w-3.5 text-[#FF2D55]" />
+                  <span>{hosts.length} Verified Creators · Chat, Audio & Video</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90 whitespace-nowrap">
+                  <Video className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>{onlineCount > 0 ? `${onlineCount} Live Now` : 'Ready'}</span>
+                </span>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90 whitespace-nowrap">
-                <Video className="h-3.5 w-3.5 text-[#FF2D55]" />
-                <span>HD WebRTC</span>
-              </span>
             </div>
           </div>
         </motion.div>
       </div>
-
-      {/* 4-column iOS glass summary strip */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-        className="ios-glass mt-8 grid grid-cols-2 lg:grid-cols-4 gap-6 rounded-[22px] p-5 sm:p-6"
-      >
-        <div>
-          <p className="font-mono text-xl font-semibold text-[#F5F5F7] tabular-nums">
-            {totalHosts} Creators
-          </p>
-          <p className="mt-1 text-xs text-[#9A9AA4]">
-            {onlineCount > 0 ? `${onlineCount} online right now` : 'Available for calls & callbacks'}
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-xl font-semibold text-[#F5F5F7] tabular-nums">
-            From 10 / min
-          </p>
-          <p className="mt-1 text-xs text-[#9A9AA4]">
-            Transparent coin rates per minute
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-xl font-semibold text-[#F5F5F7] tabular-nums">
-            Peer-to-Peer
-          </p>
-          <p className="mt-1 text-xs text-[#9A9AA4]">
-            Direct WebRTC audio & video streams
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-xl font-semibold text-[#F5F5F7] tabular-nums">
-            Instant Top-Up
-          </p>
-          <p className="mt-1 text-xs text-[#9A9AA4]">
-            Pay only for the minutes you talk
-          </p>
-        </div>
-      </motion.div>
     </section>
   );
 };

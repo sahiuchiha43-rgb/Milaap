@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
-import { Calendar, Phone, ShieldCheck, Star, Video } from 'lucide-react';
+import { Calendar, Heart, MessageCircle, Phone, Star, Video } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CallMode, HostProfile } from '../types';
+import { VerifiedBadge } from './VerifiedBadge';
 
 interface HostCardProps {
   host: HostProfile;
   index?: number;
   isOwnHost: boolean;
+  isFavorite?: boolean;
+  onToggleFavorite?: (hostId: string) => void;
   onCall: (host: HostProfile, mode: CallMode) => void;
+  onChatHost: (host: HostProfile) => void;
   onRequestCallback: (host: HostProfile) => void;
   onSelectHost: (host: HostProfile) => void;
 }
@@ -16,7 +20,10 @@ export const HostCard: React.FC<HostCardProps> = ({
   host,
   index = 0,
   isOwnHost,
+  isFavorite = false,
+  onToggleFavorite,
   onCall,
+  onChatHost,
   onRequestCallback,
   onSelectHost,
 }) => {
@@ -33,7 +40,7 @@ export const HostCard: React.FC<HostCardProps> = ({
     ? 'In a Call'
     : host.isOnline
       ? 'Live Now'
-      : 'Offline · Callback';
+      : 'Available by Chat';
 
   return (
     <motion.article
@@ -63,7 +70,7 @@ export const HostCard: React.FC<HostCardProps> = ({
         {host.avatarUrl && !imgError ? (
           <img
             src={host.avatarUrl}
-            alt={`${host.displayName} — conversational host in ${host.city}`}
+            alt={`${host.displayName} — creator in ${host.city}`}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -91,6 +98,25 @@ export const HostCard: React.FC<HostCardProps> = ({
 
         <div className="absolute inset-0 bg-gradient-to-t from-[#08080C] via-black/25 to-transparent" />
 
+        {onToggleFavorite && !isOwnHost && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.82 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFavorite(host.id);
+            }}
+            aria-label={isFavorite ? 'Remove from favorites' : 'Save to favorites'}
+            className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur-md hover:bg-black/65 transition-colors"
+          >
+            <Heart
+              className={`h-4 w-4 transition-colors ${
+                isFavorite ? 'fill-[#FF2D55] text-[#FF2D55]' : 'text-white/90'
+              }`}
+            />
+          </motion.button>
+        )}
+
         <div className="absolute bottom-4 left-4 right-4">
           <div className="flex items-center justify-between gap-2 text-xs text-white/85 mb-1">
             <span>{statusText}</span>
@@ -105,12 +131,7 @@ export const HostCard: React.FC<HostCardProps> = ({
             <h3 className="font-display text-xl font-semibold text-white truncate">
               {host.displayName}
             </h3>
-            {host.verificationStatus === 'verified' && (
-              <ShieldCheck
-                className="h-4 w-4 shrink-0 text-emerald-400"
-                aria-label="Verified Real Host"
-              />
-            )}
+            {host.verificationStatus === 'verified' && <VerifiedBadge size="sm" />}
           </div>
         </div>
       </div>
@@ -119,6 +140,7 @@ export const HostCard: React.FC<HostCardProps> = ({
         <div>
           <p className="text-xs text-[#9A9AA4] truncate mb-2">
             {host.city} · {host.languages.join(' · ')}
+            {host.topics.length > 0 ? ` · ${host.topics.slice(0, 2).join(' · ')}` : ''}
           </p>
           <p className="text-sm text-[#E5E5EA] leading-relaxed line-clamp-2 mb-4">
             {host.headline}
@@ -126,18 +148,18 @@ export const HostCard: React.FC<HostCardProps> = ({
         </div>
 
         <div className="border-t border-white/10 pt-4">
-          <div className="flex items-center justify-between text-xs mb-4 tabular-nums">
+          <div className="flex items-center justify-between text-xs mb-3.5 tabular-nums">
             <div>
               <span className="text-[#9A9AA4]">Audio </span>
               <span className="font-mono font-semibold text-[#F5F5F7]">
-                {host.audioRatePerMin} coins/min
+                {host.audioRatePerMin}/min
               </span>
             </div>
             {host.supportsVideo ? (
               <div>
                 <span className="text-[#9A9AA4]">Video </span>
                 <span className="font-mono font-semibold text-[#F5F5F7]">
-                  {host.videoRatePerMin} coins/min
+                  {host.videoRatePerMin}/min
                 </span>
               </div>
             ) : (
@@ -155,38 +177,57 @@ export const HostCard: React.FC<HostCardProps> = ({
               Your Host Profile
             </motion.button>
           ) : host.isOnline && !host.isBusy ? (
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.94 }}
+                onClick={() => onChatHost(host)}
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors whitespace-nowrap"
+                title="Direct Chat"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-[#FF2D55]" />
+                <span>Chat</span>
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
                 onClick={() => onCall(host, 'audio')}
                 className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors whitespace-nowrap"
               >
                 <Phone className="h-3.5 w-3.5" />
-                <span>Audio Call</span>
+                <span>Audio</span>
               </motion.button>
               {host.supportsVideo && (
                 <motion.button
                   type="button"
-                  whileTap={{ scale: 0.95 }}
+                  whileTap={{ scale: 0.94 }}
                   onClick={() => onCall(host, 'video')}
                   className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] bg-[#FF2D55] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[#E11D48] transition-colors whitespace-nowrap"
                 >
                   <Video className="h-3.5 w-3.5" />
-                  <span>Video Call</span>
+                  <span>Video</span>
                 </motion.button>
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.96 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => onChatHost(host)}
+                className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] bg-[#FF2D55] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[#E11D48] transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>Chat Now</span>
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
                 onClick={() => onRequestCallback(host)}
                 className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors whitespace-nowrap"
               >
                 <Calendar className="h-3.5 w-3.5" />
-                <span>{host.isBusy ? 'Busy · Request Callback' : 'Request Callback'}</span>
+                <span>{host.isBusy ? 'Busy · Callback' : 'Callback'}</span>
               </motion.button>
             </div>
           )}
