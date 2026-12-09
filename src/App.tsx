@@ -1,0 +1,964 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Radio, Search, Users, Video } from 'lucide-react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { AuthModal } from './components/AuthModal';
+import { BottomTabBar } from './components/BottomTabBar';
+import { CallbackModal } from './components/CallbackModal';
+import { CallbacksView } from './components/CallbacksView';
+import { CallHistoryView } from './components/CallHistoryView';
+import { HeroSection } from './components/HeroSection';
+import { HostCard } from './components/HostCard';
+import { HostDetailModal } from './components/HostDetailModal';
+import { HostEarningsView } from './components/HostEarningsView';
+import { HostStudioView } from './components/HostStudioView';
+import {
+  LiveCallRoom,
+  LiveCallState,
+  WebRtcSignalEvent,
+} from './components/LiveCallRoom';
+import { OwnerDashboardView } from './components/OwnerDashboardView';
+import { ReportModal } from './components/ReportModal';
+import { SafetyView } from './components/SafetyView';
+import { ActiveTab, TopBar } from './components/TopBar';
+import { WalletView } from './components/WalletView';
+import {
+  CallbackRequest,
+  CallMode,
+  CallRecord,
+  ChatMessage,
+  CoinPack,
+  CoinPaymentRequest,
+  HostProfile,
+  OwnerHostRecord,
+  PayoutRequest,
+  PlatformSettings,
+  PublicUser,
+  WalletTransaction,
+} from './types';
+
+export default function App() {
+  const [ownerMode, setOwnerMode] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.location.pathname === '/owner'
+  );
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem('milaap_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+    }
+    return 'dark';
+  });
+  const [activeTab, setActiveTab] = useState<ActiveTab>('discover');
+  const [hosts, setHosts] = useState<HostProfile[]>([]);
+  const [coinPacks, setCoinPacks] = useState<CoinPack[]>([]);
+  const [settings, setSettings] = useState<PlatformSettings | null>(null);
+  const [loadingBootstrap, setLoadingBootstrap] = useState(true);
+
+  // Auth & private account state (token held strictly in React memory)
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [user, setUser] = useState<PublicUser | null>(null);
+  const [myHostProfile, setMyHostProfile] = useState<OwnerHostRecord | null>(null);
+  const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
+  const [calls, setCalls] = useState<CallRecord[]>([]);
+  const [callbacks, setCallbacks] = useState<CallbackRequest[]>([]);
+  const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  const [paymentRequests, setPaymentRequests] = useState<CoinPaymentRequest[]>([]);
+
+  // Discovery filters
+  const [availabilityFilter, setAvailabilityFilter] = useState<'all' | 'online' | 'video'>('all');
+  const [languageFilter, setLanguageFilter] = useState<string>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Modals & notifications
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [selectedHost, setSelectedHost] = useState<HostProfile | null>(null);
+  const [callbackTarget, setCallbackTarget] = useState<HostProfile | null>(null);
+  const [reportTarget, setReportTarget] = useState<HostProfile | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Live WebSocket & Call state
+  const [wsConnected, setWsConnected] = useState(false);
+  const [liveCall, setLiveCall] = useState<LiveCallState | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const wsRef = useRef<WebSocket | null>(null);
+  const userRef = useRef<PublicUser | null>(null);
+  const signalHandlerRef = useRef<((ev: WebRtcSignalEvent) => void) | null>(null);
+  const directoryRef = useRef<HTMLElement | null>(null);
+
+  const isHostAccount = Boolean(user && user.gender === 'female' && user.role === 'host');
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('light', theme === 'light');
+    try {
+      window.localStorage.setItem('milaap_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const t = setTimeout(() => setToastMessage(null), 5000);
+    return () => clearTimeout(t);
+  }, [toastMessage]);
+
+  const fetchBootstrap = useCallback(async () => {
+    try {
+      const res = await fetch('/api/bootstrap');
+      if (res.ok) {
+        const data = await res.json();
+        setHosts(data.hosts || []);
+        setCoinPacks(data.coinPacks || []);
+        if (data.settings) setSettings(data.settings);
+      }
+    } finally {
+      setLoadingBootstrap(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchBootstrap();
+  }, [fetchBootstrap]);
+
+  const refreshMe = useCallback(async (token: string) => {
+    const res = await fetch('/api/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    setUser(data.user);
+    setMyHostProfile(data.myHostProfile);
+    setTransactions(data.transactions || []);
+    setCalls(data.calls || []);
+    setCallbacks(data.callbacks || []);
+    setPayouts(data.payouts || []);
+    setPaymentRequests(data.paymentRequests || []);
+  }, []);
+
+  // Connect WebSocket when authenticated
+  useEffect(() => {
+    if (!authToken) {
+      wsRef.current?.close();
+      wsRef.current = null;
+      setWsConnected(false);
+      return;
+    }
+
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: 'auth', token: authToken }));
+    };
+
+    ws.onmessage = (event) => {
+      let data: Record<string, unknown>;
+      try {
+        data = JSON.parse(event.data as string) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+
+      const type = data.type as string;
+
+      if (type === 'auth:ok') {
+        setWsConnected(true);
+        if (Array.isArray(data.hosts)) {
+          setHosts(data.hosts as HostProfile[]);
+        }
+      } else if (type === 'hosts:updated') {
+        if (Array.isArray(data.hosts)) {
+          const nextHosts = data.hosts as HostProfile[];
+          setHosts(nextHosts);
+          setMyHostProfile((prev) =>
+            prev ? nextHosts.find((h) => h.id === prev.id) || prev : null
+          );
+        }
+      } else if (type === 'settings:updated') {
+        if (data.settings) setSettings(data.settings as PlatformSettings);
+        if (Array.isArray(data.coinPacks)) setCoinPacks(data.coinPacks as CoinPack[]);
+      } else if (type === 'wallet:updated') {
+        const bal = Number(data.coinBalance);
+        setUser((prev) => (prev ? { ...prev, coinBalance: bal } : prev));
+        if (authToken) refreshMe(authToken);
+      } else if (type === 'callback:new') {
+        const cb = data.callback as CallbackRequest;
+        setCallbacks((prev) => [cb, ...prev]);
+        showToast(`New callback request from ${cb.requesterName}`);
+      } else if (type === 'call:error') {
+        showToast(String(data.error || 'Unable to connect call.'));
+      } else if (type === 'call:ringing') {
+        setChatMessages([]);
+        setLiveCall({
+          phase: 'ringing',
+          callId: String(data.callId),
+          role: 'caller',
+          peerName: String(data.hostName),
+          mode: (data.mode as CallMode) || 'audio',
+          ratePerMin: Number(data.ratePerMin),
+          elapsedSeconds: 0,
+          coinsChargedOrEarned: 0,
+          coinBalance: userRef.current?.coinBalance ?? 0,
+        });
+      } else if (type === 'call:incoming') {
+        setChatMessages([]);
+        setLiveCall({
+          phase: 'incoming',
+          callId: String(data.callId),
+          role: 'host',
+          peerName: String(data.callerName),
+          mode: (data.mode as CallMode) || 'audio',
+          ratePerMin: Number(data.ratePerMin),
+          elapsedSeconds: 0,
+          coinsChargedOrEarned: 0,
+          coinBalance: userRef.current?.coinBalance ?? 0,
+        });
+      } else if (type === 'call:accepted') {
+        const role = data.role === 'host' ? 'host' : 'caller';
+        const balance =
+          role === 'caller' ? Number(data.callerBalance) : Number(data.hostBalance);
+        const chargedOrEarned =
+          role === 'caller'
+            ? Number(data.totalCoinsCharged)
+            : Number(data.hostEarnedCoins);
+
+        setUser((prev) => (prev ? { ...prev, coinBalance: balance } : prev));
+        setLiveCall({
+          phase: 'active',
+          callId: String(data.callId),
+          role,
+          peerName: role === 'caller' ? String(data.hostName) : String(data.callerName),
+          mode: (data.mode as CallMode) || 'audio',
+          ratePerMin: Number(data.ratePerMin),
+          elapsedSeconds: 0,
+          coinsChargedOrEarned: chargedOrEarned,
+          coinBalance: balance,
+        });
+      } else if (type === 'call:tick') {
+        const elapsed = Number(data.elapsedSeconds);
+        const bal = Number(data.coinBalance);
+        setUser((prev) => (prev ? { ...prev, coinBalance: bal } : prev));
+        setLiveCall((prev) => {
+          if (!prev || prev.callId !== data.callId) return prev;
+          const amount =
+            prev.role === 'caller'
+              ? Number(data.totalCoinsCharged ?? prev.coinsChargedOrEarned)
+              : Number(data.hostEarnedCoins ?? prev.coinsChargedOrEarned);
+          return {
+            ...prev,
+            elapsedSeconds: elapsed,
+            coinBalance: bal,
+            coinsChargedOrEarned: amount,
+          };
+        });
+      } else if (type === 'call:ended') {
+        const reason = String(data.reason || 'completed');
+        const bal = Number(data.coinBalance);
+        setUser((prev) => (prev ? { ...prev, coinBalance: bal } : prev));
+        setLiveCall(null);
+        setChatMessages([]);
+        if (reason === 'insufficient_balance') {
+          showToast('Call ended because coin balance reached zero.');
+        } else if (reason === 'declined') {
+          showToast('The host declined the call.');
+        } else if (reason === 'peer_disconnected') {
+          showToast('Call ended because the other participant disconnected.');
+        } else {
+          showToast('Call ended and settled to your ledger.');
+        }
+        refreshMe(authToken);
+      } else if (type === 'call:chat') {
+        const msg = data.message as ChatMessage;
+        setChatMessages((prev) => [...prev, msg]);
+      } else if (
+        type === 'webrtc:offer' ||
+        type === 'webrtc:answer' ||
+        type === 'webrtc:ice'
+      ) {
+        signalHandlerRef.current?.({
+          type,
+          callId: String(data.callId),
+          payload: data.payload,
+        });
+      }
+    };
+
+    ws.onclose = () => {
+      setWsConnected(false);
+    };
+
+    return () => {
+      ws.close();
+    };
+  }, [authToken, refreshMe, showToast]);
+
+  const handleAuthenticated = async (token: string, loggedUser: PublicUser) => {
+    setAuthToken(token);
+    setUser(loggedUser);
+    setAuthModalOpen(false);
+    if (loggedUser.gender === 'female' && loggedUser.role === 'host') {
+      setActiveTab('desk');
+    } else {
+      setActiveTab('discover');
+    }
+    await refreshMe(token);
+  };
+
+  const handleSignOut = () => {
+    setAuthToken(null);
+    setUser(null);
+    setMyHostProfile(null);
+    setTransactions([]);
+    setCalls([]);
+    setCallbacks([]);
+    setPayouts([]);
+    setPaymentRequests([]);
+    setLiveCall(null);
+    setActiveTab('discover');
+  };
+
+  const handleStartCall = (host: HostProfile, mode: CallMode) => {
+    if (!authToken || !user) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const rate = mode === 'video' ? host.videoRatePerMin : host.audioRatePerMin;
+    if (user.coinBalance < rate) {
+      showToast(`Need at least ${rate} coins for 1 minute. Opening your Wallet.`);
+      setSelectedHost(null);
+      setActiveTab('wallet');
+      return;
+    }
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      showToast('Live call server is connecting. Please try again in a moment.');
+      return;
+    }
+    setSelectedHost(null);
+    wsRef.current.send(
+      JSON.stringify({
+        type: 'call:initiate',
+        hostId: host.id,
+        mode,
+      })
+    );
+  };
+
+  const handleTopUp = async (packId: string) => {
+    if (!authToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const res = await fetch('/api/wallet/topup', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({ packId }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Top-up failed.');
+    setUser(data.user);
+    setTransactions((prev) => [data.transaction, ...prev]);
+  };
+
+  const handleSubmitUpiPayment = async (payload: {
+    packId: string;
+    utr: string;
+    note: string;
+  }) => {
+    if (!authToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const res = await fetch('/api/wallet/payment-requests', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to submit UPI payment.');
+    setPaymentRequests((prev) => [data.paymentRequest, ...prev]);
+  };
+
+  const handleSaveHostProfile = async (payload: {
+    displayName: string;
+    city: string;
+    headline: string;
+    bio: string;
+    languages: string[];
+    topics: string[];
+    audioRatePerMin: number;
+    videoRatePerMin: number;
+    supportsVideo: boolean;
+  }) => {
+    if (!authToken) return;
+    const res = await fetch('/api/hosts/profile', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to save host profile.');
+    setUser(data.user);
+    setMyHostProfile(data.hostProfile);
+    setHosts(data.hosts);
+  };
+
+  const handleSubmitVerification = async (payload: {
+    verificationNote: string;
+    verificationDocDataUrl?: string | null;
+  }) => {
+    if (!authToken) return;
+    const res = await fetch('/api/hosts/verification', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to submit verification.');
+    setMyHostProfile(data.hostProfile);
+    setHosts(data.hosts);
+  };
+
+  const handleToggleOnline = async (nextOnline: boolean) => {
+    if (!authToken) return;
+    const res = await fetch('/api/hosts/status', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({ isOnline: nextOnline }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to update availability.');
+    setMyHostProfile(data.hostProfile);
+    setHosts(data.hosts);
+  };
+
+  const handleRequestPayout = async (payload: {
+    amountCoins: number;
+    method: 'upi' | 'bank';
+    destination: string;
+  }) => {
+    if (!authToken) return;
+    const res = await fetch('/api/payouts', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to request payout.');
+    setUser(data.user);
+    setPayouts((prev) => [data.payout, ...prev]);
+    setTransactions((prev) => [data.transaction, ...prev]);
+  };
+
+  const handleRequestCallback = (host: HostProfile) => {
+    if (!authToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setSelectedHost(null);
+    setCallbackTarget(host);
+  };
+
+  const handleSubmitCallback = async (payload: {
+    hostId: string;
+    mode: CallMode;
+    preferredTime: string;
+    note: string;
+  }) => {
+    if (!authToken) return;
+    const res = await fetch('/api/callbacks', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to schedule callback.');
+    setCallbacks((prev) => [data.callback, ...prev]);
+    showToast(`Callback request sent to ${data.callback.hostName}.`);
+  };
+
+  const handleSubmitReport = async (payload: {
+    targetHostId: string;
+    reason: string;
+    details: string;
+  }) => {
+    if (!authToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const res = await fetch('/api/reports', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      showToast('Safety report submitted. Thank you for helping keep Milaap respectful.');
+    }
+  };
+
+  const availableLanguages = useMemo(() => {
+    const langs = new Set<string>(['All']);
+    hosts.forEach((h) => h.languages.forEach((l) => langs.add(l)));
+    return Array.from(langs);
+  }, [hosts]);
+
+  const filteredHosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return hosts
+      .filter((h) => {
+        if (availabilityFilter === 'online' && !h.isOnline) return false;
+        if (availabilityFilter === 'video' && !h.supportsVideo) return false;
+        if (languageFilter !== 'All' && !h.languages.includes(languageFilter)) return false;
+        if (q) {
+          const haystack = `${h.displayName} ${h.city} ${h.headline} ${h.topics.join(' ')} ${h.languages.join(' ')}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => Number(b.isOnline) - Number(a.isOnline));
+  }, [hosts, availabilityFilter, languageFilter, searchQuery]);
+
+  const onlineCount = useMemo(() => hosts.filter((h) => h.isOnline).length, [hosts]);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen flex flex-col text-[#F5F5F7]">
+        <TopBar
+          isHostAccount={isHostAccount}
+          onSelectTab={(tab) => {
+            setOwnerMode(false);
+            setActiveTab(tab);
+          }}
+          user={user}
+          myHostProfile={myHostProfile}
+          onOpenAuth={() => setAuthModalOpen(true)}
+          onToggleHostOnline={() => {
+            if (myHostProfile) {
+              handleToggleOnline(!myHostProfile.isOnline).catch((err) =>
+                showToast(err instanceof Error ? err.message : 'Unable to toggle online status.')
+              );
+            }
+          }}
+          theme={theme}
+          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        />
+
+        <AnimatePresence>
+          {toastMessage && (
+            <motion.div
+              role="status"
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="mx-auto mt-4 w-full max-w-[1280px] px-5 sm:px-6"
+            >
+              <div className="ios-glass flex items-center justify-between rounded-2xl px-4 py-3 text-xs text-[#F5F5F7]">
+                <span>{toastMessage}</span>
+                <button
+                  type="button"
+                  onClick={() => setToastMessage(null)}
+                  className="text-[#9A9AA4] hover:text-white ml-4"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <main className="flex-1">
+          <AnimatePresence mode="wait">
+            {ownerMode ? (
+              <motion.div
+                key="owner-mode"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <OwnerDashboardView
+                  authToken={authToken}
+                  currentUser={user}
+                  onClose={() => setOwnerMode(false)}
+                  onHostsChanged={fetchBootstrap}
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`${isHostAccount ? 'host' : 'viewer'}-${activeTab}`}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              >
+                {!isHostAccount && activeTab === 'discover' && (
+                  <>
+                    <HeroSection
+                      onlineCount={onlineCount}
+                      totalHosts={hosts.length}
+                      isSignedIn={Boolean(user)}
+                      onExploreClick={() =>
+                        directoryRef.current?.scrollIntoView({ behavior: 'smooth' })
+                      }
+                      onSignInClick={() => setAuthModalOpen(true)}
+                    />
+
+                    <section ref={directoryRef} className="mx-auto max-w-[1280px] px-5 sm:px-6 pb-12">
+                      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+                        <div>
+                          <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F5F5F7]">
+                            Creators & Conversational Hosts
+                          </h2>
+                          <p className="mt-1 text-xs text-[#9A9AA4]">
+                            Dial any live online host directly or request a scheduled callback.
+                          </p>
+                        </div>
+
+                        {/* Filter Controls */}
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9A9AA4]" />
+                            <input
+                              type="search"
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              placeholder="Search name, city, topic..."
+                              className="w-56 rounded-xl border border-white/12 bg-[#16161D]/80 py-2 pl-8 pr-3 text-xs text-[#F5F5F7] placeholder:text-[#6B6B76] focus:border-[#FF2D55] focus:outline-none backdrop-blur-xl"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-1 rounded-xl bg-[#16161D]/80 p-1 border border-white/12 backdrop-blur-xl">
+                            {(
+                              [
+                                { id: 'all', label: 'All', icon: Users },
+                                { id: 'online', label: `Online (${onlineCount})`, icon: Radio },
+                                { id: 'video', label: 'Video Ready', icon: Video },
+                              ] as const
+                            ).map((seg) => {
+                              const SegIcon = seg.icon;
+                              const isSelected = availabilityFilter === seg.id;
+                              return (
+                                <motion.button
+                                  key={seg.id}
+                                  type="button"
+                                  whileTap={{ scale: 0.94 }}
+                                  onClick={() => setAvailabilityFilter(seg.id)}
+                                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                                    isSelected ? 'text-white' : 'text-[#9A9AA4] hover:text-white'
+                                  }`}
+                                >
+                                  {isSelected && (
+                                    <motion.span
+                                      layoutId="ios-filter-pill"
+                                      transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                                      className="absolute inset-0 rounded-lg bg-[#FF2D55]"
+                                    />
+                                  )}
+                                  <motion.span
+                                    animate={{
+                                      scale: isSelected ? 1.12 : 0.95,
+                                      rotate: isSelected ? 0 : -6,
+                                    }}
+                                    transition={{ type: 'spring', stiffness: 450, damping: 24 }}
+                                    className="relative z-10 flex items-center"
+                                  >
+                                    <SegIcon className="h-3.5 w-3.5" />
+                                  </motion.span>
+                                  <span className="relative z-10">{seg.label}</span>
+                                </motion.button>
+                              );
+                            })}
+                          </div>
+
+                          <select
+                            aria-label="Filter by language"
+                            value={languageFilter}
+                            onChange={(e) => setLanguageFilter(e.target.value)}
+                            className="rounded-xl border border-white/12 bg-[#16161D]/80 px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#FF2D55] focus:outline-none backdrop-blur-xl"
+                          >
+                            {availableLanguages.map((lang) => (
+                              <option key={lang} value={lang}>
+                                {lang === 'All' ? 'All Languages' : lang}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {loadingBootstrap ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                          {[1, 2, 3].map((n) => (
+                            <div
+                              key={n}
+                              className="ios-glass h-[460px] rounded-[24px]"
+                            />
+                          ))}
+                        </div>
+                      ) : filteredHosts.length === 0 ? (
+                        <div className="ios-glass rounded-[24px] p-12 text-center">
+                          <p className="text-sm text-[#9A9AA4]">
+                            No hosts match your current filter.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAvailabilityFilter('all');
+                              setLanguageFilter('All');
+                              setSearchQuery('');
+                            }}
+                            className="mt-4 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10"
+                          >
+                            Reset Filters
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                          {filteredHosts.map((host, idx) => (
+                            <HostCard
+                              key={host.id}
+                              host={host}
+                              index={idx}
+                              isOwnHost={Boolean(user && host.ownerUserId === user.id)}
+                              onCall={handleStartCall}
+                              onRequestCallback={handleRequestCallback}
+                              onSelectHost={setSelectedHost}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  </>
+                )}
+
+                {!isHostAccount && activeTab === 'wallet' && (
+                  <WalletView
+                    user={user}
+                    coinPacks={coinPacks}
+                    settings={settings}
+                    paymentRequests={paymentRequests}
+                    transactions={transactions}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                    onTopUp={handleTopUp}
+                    onSubmitUpiPayment={handleSubmitUpiPayment}
+                    onSignOut={handleSignOut}
+                  />
+                )}
+
+                {isHostAccount && activeTab === 'desk' && (
+                  <HostStudioView
+                    user={user}
+                    myHostProfile={myHostProfile}
+                    settings={settings}
+                    callbacks={callbacks}
+                    wsConnected={wsConnected}
+                    onOpenHostAuth={() => setAuthModalOpen(true)}
+                    onSaveHostProfile={handleSaveHostProfile}
+                    onSubmitVerification={handleSubmitVerification}
+                    onToggleOnline={handleToggleOnline}
+                  />
+                )}
+
+                {isHostAccount && activeTab === 'earnings' && (
+                  <HostEarningsView
+                    user={user}
+                    myHostProfile={myHostProfile}
+                    settings={settings}
+                    payouts={payouts}
+                    transactions={transactions}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                    onRequestPayout={handleRequestPayout}
+                    onSignOut={handleSignOut}
+                  />
+                )}
+
+                {activeTab === 'callbacks' && (
+                  <CallbacksView
+                    portal={isHostAccount ? 'host' : 'viewer'}
+                    user={user}
+                    callbacks={callbacks}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                  />
+                )}
+
+                {activeTab === 'history' && (
+                  <CallHistoryView
+                    user={user}
+                    calls={calls}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                  />
+                )}
+
+                {activeTab === 'safety' && <SafetyView />}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+
+        <footer className="border-t border-white/10 bg-[#08080C]/80 pb-24">
+          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-5 sm:px-6 py-6 text-xs text-[#9A9AA4]">
+            <span>Milaap · 18+ Paid Audio & Video Conversations</span>
+            <div className="flex items-center gap-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setOwnerMode(false);
+                  setActiveTab('safety');
+                }}
+                className="hover:text-white transition-colors"
+              >
+                Community Standards
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOwnerMode(false);
+                  setActiveTab(isHostAccount ? 'earnings' : 'wallet');
+                }}
+                className="hover:text-white transition-colors"
+              >
+                {isHostAccount ? 'Earnings & Payouts' : 'Wallet'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOwnerMode(true)}
+                className="hover:text-white transition-colors"
+              >
+                Owner Console
+              </button>
+            </div>
+          </div>
+        </footer>
+
+        <BottomTabBar
+          isHostAccount={isHostAccount}
+          activeTab={activeTab}
+          ownerMode={ownerMode}
+          onSelectTab={(tab) => {
+            setOwnerMode(false);
+            setActiveTab(tab);
+          }}
+        />
+
+        <AnimatePresence>
+          {authModalOpen && (
+            <AuthModal
+              onClose={() => setAuthModalOpen(false)}
+              onAuthenticated={handleAuthenticated}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {selectedHost && (
+            <HostDetailModal
+              host={selectedHost}
+              isOwnHost={Boolean(user && selectedHost.ownerUserId === user.id)}
+              onClose={() => setSelectedHost(null)}
+              onCall={handleStartCall}
+              onRequestCallback={handleRequestCallback}
+              onReportHost={(host) => {
+                setSelectedHost(null);
+                if (!authToken) {
+                  setAuthModalOpen(true);
+                } else {
+                  setReportTarget(host);
+                }
+              }}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {callbackTarget && (
+            <CallbackModal
+              host={callbackTarget}
+              onClose={() => setCallbackTarget(null)}
+              onSubmit={handleSubmitCallback}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {reportTarget && (
+            <ReportModal
+              host={reportTarget}
+              onClose={() => setReportTarget(null)}
+              onSubmit={handleSubmitReport}
+            />
+          )}
+        </AnimatePresence>
+
+        {liveCall && (
+          <LiveCallRoom
+            callState={liveCall}
+            chatMessages={chatMessages}
+            onSendSignal={(type, payload) => {
+              wsRef.current?.send(JSON.stringify({ type, ...payload }));
+            }}
+            onRegisterSignalHandler={(handler) => {
+              signalHandlerRef.current = handler;
+            }}
+            onAccept={() => {
+              wsRef.current?.send(
+                JSON.stringify({ type: 'call:accept', callId: liveCall.callId })
+              );
+            }}
+            onDecline={() => {
+              wsRef.current?.send(
+                JSON.stringify({ type: 'call:decline', callId: liveCall.callId })
+              );
+              setLiveCall(null);
+            }}
+            onEndCall={() => {
+              wsRef.current?.send(
+                JSON.stringify({ type: 'call:end', callId: liveCall.callId })
+              );
+              setLiveCall(null);
+            }}
+            onSendChat={(text) => {
+              wsRef.current?.send(
+                JSON.stringify({
+                  type: 'call:chat',
+                  callId: liveCall.callId,
+                  text,
+                })
+              );
+            }}
+          />
+        )}
+      </div>
+    </MotionConfig>
+  );
+}

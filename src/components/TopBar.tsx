@@ -1,0 +1,161 @@
+import React from 'react';
+import { Coins, LogIn, Moon, Power, Radio, Sun } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { HostProfile, PublicUser } from '../types';
+
+export type ViewerTab = 'discover' | 'wallet' | 'callbacks' | 'history' | 'safety';
+export type HostTab = 'desk' | 'callbacks' | 'earnings' | 'history' | 'safety';
+export type ActiveTab = ViewerTab | HostTab;
+
+interface TopBarProps {
+  isHostAccount: boolean;
+  onSelectTab: (tab: ActiveTab) => void;
+  user: PublicUser | null;
+  myHostProfile: HostProfile | null;
+  onOpenAuth: () => void;
+  onToggleHostOnline: () => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({
+  isHostAccount,
+  onSelectTab,
+  user,
+  myHostProfile,
+  onOpenAuth,
+  onToggleHostOnline,
+  theme,
+  onToggleTheme,
+}) => {
+  const renderPrimaryAction = () => {
+    if (!user) {
+      return (
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          onClick={onOpenAuth}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF2D55] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#E11D48] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          <LogIn className="h-3.5 w-3.5" />
+          <span>Sign In</span>
+        </motion.button>
+      );
+    }
+
+    if (isHostAccount && myHostProfile) {
+      return (
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          onClick={onToggleHostOnline}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+            myHostProfile.isOnline
+              ? 'bg-emerald-600 hover:bg-emerald-700'
+              : 'bg-[#FF2D55] hover:bg-[#E11D48]'
+          }`}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            {myHostProfile.isOnline ? (
+              <motion.span
+                key="online-icon"
+                initial={{ opacity: 0, scale: 0.5, rotate: -20 }}
+                animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                exit={{ opacity: 0, scale: 0.5, rotate: 20 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+                className="flex items-center"
+              >
+                <Radio className="h-3.5 w-3.5 animate-pulse" />
+              </motion.span>
+            ) : (
+              <motion.span
+                key="offline-icon"
+                initial={{ opacity: 0, scale: 0.5, rotate: 20 }}
+                animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                exit={{ opacity: 0, scale: 0.5, rotate: -20 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+                className="flex items-center"
+              >
+                <Power className="h-3.5 w-3.5" />
+              </motion.span>
+            )}
+          </AnimatePresence>
+          <span>{myHostProfile.isOnline ? 'Live Online' : 'Go Online'}</span>
+        </motion.button>
+      );
+    }
+
+    return (
+      <motion.button
+        type="button"
+        whileTap={{ scale: 0.94 }}
+        onClick={() => onSelectTab('wallet')}
+        className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF2D55] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#E11D48] whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+      >
+        <motion.span
+          key={user.coinBalance}
+          initial={{ scale: 0.7, rotate: -15 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 460, damping: 22 }}
+          className="flex items-center"
+        >
+          <Coins className="h-3.5 w-3.5" />
+        </motion.span>
+        <span>{user.coinBalance.toLocaleString()} Coins</span>
+      </motion.button>
+    );
+  };
+
+  return (
+    <header className="sticky top-0 z-30 h-[54px] border-b border-white/[0.08] bg-[#0B0B10]/75 backdrop-blur-2xl transition-colors duration-200">
+      <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-6">
+        <button
+          type="button"
+          onClick={() => onSelectTab(isHostAccount ? 'desk' : 'discover')}
+          className="font-display text-[22px] font-bold tracking-[-0.03em] text-[#F5F5F7] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55] rounded"
+        >
+          Milaap
+        </button>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.88 }}
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
+            title={theme === 'dark' ? 'Light Theme' : 'Dark Theme'}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-[#F5F5F7] hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55]"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              {theme === 'dark' ? (
+                <motion.span
+                  key="moon-icon"
+                  initial={{ opacity: 0, rotate: -45, scale: 0.6 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: 45, scale: 0.6 }}
+                  transition={{ type: 'spring', stiffness: 480, damping: 25 }}
+                  className="flex items-center justify-center"
+                >
+                  <Moon className="h-4 w-4 text-sky-300" />
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="sun-icon"
+                  initial={{ opacity: 0, rotate: 45, scale: 0.6 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: -45, scale: 0.6 }}
+                  transition={{ type: 'spring', stiffness: 480, damping: 25 }}
+                  className="flex items-center justify-center"
+                >
+                  <Sun className="h-4 w-4 text-amber-500" />
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </motion.button>
+
+          {renderPrimaryAction()}
+        </div>
+      </div>
+    </header>
+  );
+};

@@ -1,0 +1,6 @@
+{
+  "name": "Milaap",
+  "description": "Paid 1-on-1 live audio and video calling marketplace connecting callers with verified female creators and conversational hosts.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": []
+}

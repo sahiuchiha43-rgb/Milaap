@@ -1,0 +1,138 @@
+import React from 'react';
+import {
+  BadgeIndianRupee,
+  CalendarCheck2,
+  CalendarClock,
+  Coins,
+  Compass,
+  IndianRupee,
+  PhoneCall,
+  PhoneIncoming,
+  Radio,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  Wallet,
+  Wifi,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ActiveTab } from './TopBar';
+
+interface BottomTabBarProps {
+  isHostAccount: boolean;
+  activeTab: ActiveTab;
+  ownerMode: boolean;
+  onSelectTab: (tab: ActiveTab) => void;
+}
+
+export const BottomTabBar: React.FC<BottomTabBarProps> = ({
+  isHostAccount,
+  activeTab,
+  ownerMode,
+  onSelectTab,
+}) => {
+  const items: {
+    id: ActiveTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    activeIcon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  }[] = isHostAccount
+    ? [
+        { id: 'desk', label: 'Desk', icon: Radio, activeIcon: Wifi },
+        { id: 'callbacks', label: 'Callbacks', icon: CalendarClock, activeIcon: CalendarCheck2 },
+        { id: 'earnings', label: 'Earnings', icon: IndianRupee, activeIcon: BadgeIndianRupee },
+        { id: 'history', label: 'History', icon: PhoneCall, activeIcon: PhoneIncoming },
+        { id: 'safety', label: 'Safety', icon: Shield, activeIcon: ShieldCheck },
+      ]
+    : [
+        { id: 'discover', label: 'Discover', icon: Compass, activeIcon: Sparkles },
+        { id: 'wallet', label: 'Wallet', icon: Wallet, activeIcon: Coins },
+        { id: 'callbacks', label: 'Callbacks', icon: CalendarClock, activeIcon: CalendarCheck2 },
+        { id: 'history', label: 'History', icon: PhoneCall, activeIcon: PhoneIncoming },
+        { id: 'safety', label: 'Safety', icon: Shield, activeIcon: ShieldCheck },
+      ];
+
+  return (
+    <nav
+      aria-label="Bottom Navigation"
+      className="fixed bottom-0 inset-x-0 z-40 border-t border-white/[0.1] bg-[#121218]/85 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="mx-auto grid h-[60px] max-w-[720px] grid-cols-5 items-center px-2">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const ActiveIcon = item.activeIcon;
+          const isActive = !ownerMode && activeTab === item.id;
+          return (
+            <motion.button
+              key={item.id}
+              type="button"
+              whileTap={{ scale: 0.88 }}
+              onClick={() => onSelectTab(item.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className="relative flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55]"
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="ios-bottom-tab-indicator"
+                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                  className="absolute inset-x-1.5 inset-y-1 rounded-2xl bg-[#FF2D55]/18 border border-[#FF2D55]/30 shadow-[0_0_20px_-6px_rgba(255,45,85,0.55)]"
+                />
+              )}
+
+              <div className="relative z-10 flex h-6 w-6 items-center justify-center">
+                {isActive && (
+                  <motion.span
+                    key={`${item.id}-pulse`}
+                    initial={{ scale: 0.5, opacity: 0.65 }}
+                    animate={{ scale: 1.7, opacity: 0 }}
+                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                    className="pointer-events-none absolute inset-0 rounded-full bg-[#FF2D55]/40"
+                  />
+                )}
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {isActive ? (
+                    <motion.span
+                      key={`${item.id}-active`}
+                      initial={{ opacity: 0, scale: 0.45, rotate: -18, y: 4 }}
+                      animate={{ opacity: 1, scale: 1.14, rotate: 0, y: -1 }}
+                      exit={{ opacity: 0, scale: 0.55, rotate: 14, y: -3 }}
+                      transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+                      className="flex items-center justify-center text-[#FF2D55] drop-shadow-[0_0_8px_rgba(255,45,85,0.55)]"
+                    >
+                      <ActiveIcon className="h-5 w-5" strokeWidth={2.25} />
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key={`${item.id}-idle`}
+                      initial={{ opacity: 0, scale: 0.65, rotate: 10 }}
+                      animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                      exit={{ opacity: 0, scale: 0.55, rotate: -10 }}
+                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                      className="flex items-center justify-center text-[#9A9AA4]"
+                    >
+                      <Icon className="h-5 w-5" strokeWidth={1.85} />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <motion.span
+                animate={{
+                  y: isActive ? 0 : 0.5,
+                  opacity: isActive ? 1 : 0.85,
+                }}
+                transition={{ duration: 0.16 }}
+                className={`relative z-10 text-[10.5px] leading-none whitespace-nowrap ${
+                  isActive ? 'font-semibold text-[#F5F5F7]' : 'font-medium text-[#9A9AA4]'
+                }`}
+              >
+                {item.label}
+              </motion.span>
+            </motion.button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+};
+
