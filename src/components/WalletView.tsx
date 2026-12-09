@@ -6,6 +6,7 @@ import {
   Coins,
   Copy,
   CreditCard,
+  ExternalLink,
   LogOut,
   Phone,
   Plus,
@@ -23,6 +24,11 @@ import {
   PublicUser,
   WalletTransaction,
 } from '../types';
+import {
+  TELEGRAM_SUPPORT_HANDLE,
+  TELEGRAM_SUPPORT_URL,
+  TelegramIcon,
+} from './TelegramSupportModal';
 import { UpiQrCode } from './UpiQrCode';
 
 interface WalletViewProps {
@@ -39,6 +45,7 @@ interface WalletViewProps {
     note: string;
   }) => Promise<void>;
   onSignOut: () => void;
+  onOpenSupport?: () => void;
 }
 
 export const WalletView: React.FC<WalletViewProps> = ({
@@ -51,6 +58,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
   onTopUp,
   onSubmitUpiPayment,
   onSignOut,
+  onOpenSupport,
 }) => {
   const [loadingPackId, setLoadingPackId] = useState<string | null>(null);
   const [selectedUpiPack, setSelectedUpiPack] = useState<CoinPack | null>(null);
@@ -600,6 +608,41 @@ export const WalletView: React.FC<WalletViewProps> = ({
             </table>
           </div>
         )}
+      </div>
+      {/* Coin & UPI Telegram Support Strip */}
+      <div className="ios-glass mt-10 flex flex-wrap items-center justify-between gap-4 rounded-[24px] p-5">
+        <div className="flex items-center gap-3.5">
+          <TelegramIcon className="h-10 w-10 shrink-0" />
+          <div>
+            <p className="text-sm font-semibold text-[#F5F5F7]">
+              Payment ya Coin Credit me Help Chahiye?
+            </p>
+            <p className="text-xs text-[#9A9AA4]">
+              Direct Telegram support par chat karein · @{TELEGRAM_SUPPORT_HANDLE}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onOpenSupport && (
+            <button
+              type="button"
+              onClick={onOpenSupport}
+              className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors"
+            >
+              Send UTR / Message
+            </button>
+          )}
+          <a
+            href={TELEGRAM_SUPPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0088CC] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0077B5] transition-colors whitespace-nowrap"
+          >
+            <span>Open Telegram</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
       </div>
     </section>
   );

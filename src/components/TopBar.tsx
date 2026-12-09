@@ -2,6 +2,7 @@ import React from 'react';
 import { Coins, LogIn, Moon, Power, Radio, Sun } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HostProfile, PublicUser } from '../types';
+import { TelegramIcon } from './TelegramSupportModal';
 
 export type ViewerTab = 'discover' | 'chats' | 'wallet' | 'calls' | 'safety';
 export type HostTab = 'desk' | 'chats' | 'earnings' | 'calls' | 'safety';
@@ -14,6 +15,7 @@ interface TopBarProps {
   myHostProfile: HostProfile | null;
   onOpenAuth: () => void;
   onToggleHostOnline: () => void;
+  onOpenSupport: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
 }
@@ -25,6 +27,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   myHostProfile,
   onOpenAuth,
   onToggleHostOnline,
+  onOpenSupport,
   theme,
   onToggleTheme,
 }) => {
@@ -117,7 +120,18 @@ export const TopBar: React.FC<TopBarProps> = ({
           Milaap
         </button>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.88 }}
+            onClick={onOpenSupport}
+            aria-label="Telegram Support @Milaapsupport"
+            title="Telegram Support (@Milaapsupport)"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/5 hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            <TelegramIcon className="h-5 w-5" />
+          </motion.button>
+
           <motion.button
             type="button"
             whileTap={{ scale: 0.88 }}

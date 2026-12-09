@@ -188,8 +188,9 @@ html.light .text-amber-200:not([data-keep-dark="true"] *) {
   color: #b45309;
 }
 
-html.light .text-sky-300:not([data-keep-dark="true"] *) {
-  color: #0369a1;
+html.light .text-sky-300:not([data-keep-dark="true"] *),
+html.light .text-sky-400:not([data-keep-dark="true"] *) {
+  color: #0284c7;
 }
 
 html.light select option {

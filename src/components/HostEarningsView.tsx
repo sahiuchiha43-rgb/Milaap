@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, LogOut } from 'lucide-react';
+import { ArrowUpRight, ExternalLink, LogOut } from 'lucide-react';
 import {
   HostProfile,
   PayoutRequest,
@@ -7,6 +7,11 @@ import {
   PublicUser,
   WalletTransaction,
 } from '../types';
+import {
+  TELEGRAM_SUPPORT_HANDLE,
+  TELEGRAM_SUPPORT_URL,
+  TelegramIcon,
+} from './TelegramSupportModal';
 
 interface HostEarningsViewProps {
   user: PublicUser | null;
@@ -21,6 +26,7 @@ interface HostEarningsViewProps {
     destination: string;
   }) => Promise<void>;
   onSignOut: () => void;
+  onOpenSupport?: () => void;
 }
 
 export const HostEarningsView: React.FC<HostEarningsViewProps> = ({
@@ -32,6 +38,7 @@ export const HostEarningsView: React.FC<HostEarningsViewProps> = ({
   onOpenAuth,
   onRequestPayout,
   onSignOut,
+  onOpenSupport,
 }) => {
   const hostSharePercent = settings?.hostSharePercent ?? 75;
   const coinToInr = settings?.coinToInrPayoutRate ?? 0.6;
@@ -321,6 +328,40 @@ export const HostEarningsView: React.FC<HostEarningsViewProps> = ({
               </div>
             )}
           </div>
+        </div>
+      </div>
+      {/* Host Support on Telegram */}
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#16141B] p-5">
+        <div className="flex items-center gap-3">
+          <TelegramIcon className="h-9 w-9 shrink-0" />
+          <div>
+            <p className="text-sm font-semibold text-[#F4F1EC]">
+              Host Payout or Verification Support
+            </p>
+            <p className="text-xs text-[#A8A29E]">
+              Direct chat with @{TELEGRAM_SUPPORT_HANDLE} on Telegram
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5 shrink-0">
+          {onOpenSupport && (
+            <button
+              type="button"
+              onClick={onOpenSupport}
+              className="rounded-lg border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-[#F4F1EC] hover:bg-white/10 transition-colors"
+            >
+              Write Message
+            </button>
+          )}
+          <a
+            href={TELEGRAM_SUPPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0088CC] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0077B5] transition-colors whitespace-nowrap"
+          >
+            <span>Open Telegram</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
         </div>
       </div>
     </section>

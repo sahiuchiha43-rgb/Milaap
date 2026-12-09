@@ -19,6 +19,11 @@ import {
 import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { ReportModal } from './components/ReportModal';
 import { SafetyView } from './components/SafetyView';
+import {
+  TELEGRAM_SUPPORT_HANDLE,
+  TELEGRAM_SUPPORT_URL,
+  TelegramSupportModal,
+} from './components/TelegramSupportModal';
 import { ActiveTab, TopBar } from './components/TopBar';
 import { VerifiedBadge } from './components/VerifiedBadge';
 import { WalletView } from './components/WalletView';
@@ -93,6 +98,7 @@ export default function App() {
   const [selectedHost, setSelectedHost] = useState<HostProfile | null>(null);
   const [callbackTarget, setCallbackTarget] = useState<HostProfile | null>(null);
   const [reportTarget, setReportTarget] = useState<HostProfile | null>(null);
+  const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Live WebSocket & Call state
@@ -678,6 +684,7 @@ export default function App() {
               );
             }
           }}
+          onOpenSupport={() => setSupportModalOpen(true)}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         />
@@ -961,6 +968,7 @@ export default function App() {
                     onTopUp={handleTopUp}
                     onSubmitUpiPayment={handleSubmitUpiPayment}
                     onSignOut={handleSignOut}
+                    onOpenSupport={() => setSupportModalOpen(true)}
                   />
                 )}
 
@@ -988,6 +996,7 @@ export default function App() {
                     onOpenAuth={() => setAuthModalOpen(true)}
                     onRequestPayout={handleRequestPayout}
                     onSignOut={handleSignOut}
+                    onOpenSupport={() => setSupportModalOpen(true)}
                   />
                 )}
 
@@ -1001,7 +1010,12 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === 'safety' && <SafetyView />}
+                {activeTab === 'safety' && (
+                  <SafetyView
+                    user={user}
+                    onOpenSupportModal={() => setSupportModalOpen(true)}
+                  />
+                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -1011,7 +1025,15 @@ export default function App() {
           <div className="mx-auto max-w-[1280px] px-5 sm:px-6 py-6 text-xs text-[#9A9AA4]">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <span>Milaap · 18+ Live Social Chat, Audio & Video</span>
-              <div className="flex items-center gap-6">
+              <div className="flex flex-wrap items-center gap-5">
+                <a
+                  href={TELEGRAM_SUPPORT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-sky-400 hover:text-sky-300 transition-colors"
+                >
+                  Telegram Support (@{TELEGRAM_SUPPORT_HANDLE})
+                </a>
                 <button
                   type="button"
                   onClick={() => {
@@ -1108,6 +1130,15 @@ export default function App() {
               host={reportTarget}
               onClose={() => setReportTarget(null)}
               onSubmit={handleSubmitReport}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {supportModalOpen && (
+            <TelegramSupportModal
+              user={user}
+              onClose={() => setSupportModalOpen(false)}
             />
           )}
         </AnimatePresence>

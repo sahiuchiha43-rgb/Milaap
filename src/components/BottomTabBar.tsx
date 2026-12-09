@@ -4,12 +4,12 @@ import {
   Coins,
   Compass,
   IndianRupee,
+  LifeBuoy,
   MessageCircle,
   MessagesSquare,
   PhoneCall,
   PhoneIncoming,
   Radio,
-  Shield,
   ShieldCheck,
   Sparkles,
   Wallet,
@@ -44,14 +44,14 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
         { id: 'chats', label: 'Chats', icon: MessageCircle, activeIcon: MessagesSquare },
         { id: 'earnings', label: 'Earnings', icon: IndianRupee, activeIcon: BadgeIndianRupee },
         { id: 'calls', label: 'Calls', icon: PhoneCall, activeIcon: PhoneIncoming },
-        { id: 'safety', label: 'Safety', icon: Shield, activeIcon: ShieldCheck },
+        { id: 'safety', label: 'Support', icon: LifeBuoy, activeIcon: ShieldCheck },
       ]
     : [
         { id: 'discover', label: 'Discover', icon: Compass, activeIcon: Sparkles },
         { id: 'chats', label: 'Chats', icon: MessageCircle, activeIcon: MessagesSquare },
         { id: 'wallet', label: 'Wallet', icon: Wallet, activeIcon: Coins },
         { id: 'calls', label: 'Calls', icon: PhoneCall, activeIcon: PhoneIncoming },
-        { id: 'safety', label: 'Safety', icon: Shield, activeIcon: ShieldCheck },
+        { id: 'safety', label: 'Support', icon: LifeBuoy, activeIcon: ShieldCheck },
       ];
 
   return (
