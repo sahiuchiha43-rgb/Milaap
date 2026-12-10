@@ -14,13 +14,19 @@ import type {
   DirectMessage,
   HostProfile,
   HostVerificationStatus,
+  MembershipPlan,
+  MembershipTierId,
   OwnerHostRecord,
+  OwnerUserSummary,
+  PasswordResetRequest,
   PayoutRequest,
   PlatformSettings,
   PublicUser,
   SafetyReport,
   UserGender,
   UserRole,
+  ViewerTask,
+  ViewerTaskActionType,
   WalletTransaction,
 } from './src/types.ts';
 
@@ -28,7 +34,6 @@ dotenv.config();
 
 const PORT = Number(process.env.PORT) || 3000;
 const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'annusezadi@gmail.com').trim().toLowerCase();
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STORE_FILE = path.resolve(DATA_DIR, 'milaap-store.json');
 
@@ -40,12 +45,16 @@ interface StoredUser {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   gender: UserGender;
   role: UserRole;
   passwordHash: string;
   passwordSalt: string;
   coinBalance: number;
   isHost: boolean;
+  membershipTier?: MembershipTierId;
+  membershipExpiresAt?: string;
+  membershipDiscountPercent?: number;
   createdAt: string;
 }
 
@@ -58,11 +67,24 @@ interface StoreState {
   reports: SafetyReport[];
   payouts: PayoutRequest[];
   coinPacks: CoinPack[];
+  membershipPlans: MembershipPlan[];
   settings: PlatformSettings;
   paymentRequests: CoinPaymentRequest[];
   directMessages: DirectMessage[];
+  viewerTasks: ViewerTask[];
+  completedTaskClaims: Record<string, string[]>;
+  passwordResetRequests: PasswordResetRequest[];
+  appStats: {
+    totalVisits: number;
+    totalInstalls: number;
+    lastUpdatedAt: string;
+  };
+  ownerUserId?: string;
+  ownerPhone?: string;
+  ownerEmail?: string;
   ownerAdminHash?: string;
   ownerAdminSalt?: string;
+  sessionSecret?: string;
 }
 
 interface ActiveCallSession {
@@ -132,6 +154,104 @@ const DEFAULT_COIN_PACKS: CoinPack[] = [
     priceInr: 1499,
     label: 'Patron Reserve',
     subtitle: 'Extended video & priority callback requests',
+  },
+];
+
+const DEFAULT_VIEWER_TASKS: ViewerTask[] = [
+  {
+    id: 'task_daily_welcome',
+    title: 'Daily Welcome Check-In',
+    description: 'Tap once to collect your limited starter check-in coin bonus.',
+    rewardCoins: 10,
+    actionType: 'daily_checkin',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'task_first_chat',
+    title: 'Say Hi to Any Creator',
+    description: 'Send at least 1 message in the Chats tab, then claim your reward.',
+    rewardCoins: 15,
+    actionType: 'first_chat',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'task_save_favorite',
+    title: 'Bookmark a Favorite Creator',
+    description: 'Tap the heart icon on any creator profile card you like.',
+    rewardCoins: 10,
+    actionType: 'save_favorite',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'task_join_telegram',
+    title: 'Connect on Official Telegram',
+    description: 'Open @Milaapsupport on Telegram for updates & instant help.',
+    rewardCoins: 15,
+    actionType: 'join_telegram',
+    actionUrl: 'https://t.me/Milaapsupport',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+];
+
+const MEMBERSHIP_HERO_POSTER_URL =
+  '/src/assets/images/membership_hero_poster_1796916414446.jpg';
+
+const DEFAULT_MEMBERSHIP_PLANS: MembershipPlan[] = [
+  {
+    id: 'silver',
+    name: 'Silver Lounge',
+    tagline: 'Essential VIP privilege with monthly starter coins & 10% call savings',
+    priceInr: 299,
+    monthlyBonusCoins: 150,
+    callDiscountPercent: 10,
+    posterUrl: '/src/assets/images/membership_silver_poster_1796916414595.jpg',
+    accentColor: '#94A3B8',
+    badgeLabel: 'Silver VIP',
+    perks: [
+      '150 Bonus Coins every month',
+      '10% off audio & video call rates',
+      'Silver VIP profile crest in chats',
+      'Priority callback request placement',
+    ],
+  },
+  {
+    id: 'gold',
+    name: 'Gold Velvet',
+    tagline: 'Most popular luxury tier with 450 monthly coins & 20% lower call rates',
+    priceInr: 699,
+    monthlyBonusCoins: 450,
+    callDiscountPercent: 20,
+    posterUrl: '/src/assets/images/membership_gold_poster_1796916414892.jpg',
+    accentColor: '#F59E0B',
+    badgeLabel: 'Gold VIP',
+    isPopular: true,
+    perks: [
+      '450 Bonus Coins every month',
+      '20% off audio & video call rates',
+      'Instant priority matching with online creators',
+      'Gold Velvet crest & VIP chat highlight',
+    ],
+  },
+  {
+    id: 'diamond',
+    name: 'Diamond Imperial',
+    tagline: 'Unrivaled flagship access with 1,200 coins & 30% discount on every call',
+    priceInr: 1499,
+    monthlyBonusCoins: 1200,
+    callDiscountPercent: 30,
+    posterUrl: '/src/assets/images/membership_diamond_poster_1796916414507.jpg',
+    accentColor: '#38BDF8',
+    badgeLabel: 'Diamond Elite',
+    perks: [
+      '1,200 Bonus Coins every month',
+      '30% off audio & video call rates',
+      'Dedicated @Milaapsupport VIP concierge',
+      'Diamond Elite crest & priority live rooms',
+    ],
   },
 ];
 
@@ -300,16 +420,46 @@ function loadStore(): StoreState {
           Array.isArray(parsed.coinPacks) && parsed.coinPacks.length > 0
             ? parsed.coinPacks
             : [...DEFAULT_COIN_PACKS],
+        membershipPlans:
+          Array.isArray(parsed.membershipPlans) && parsed.membershipPlans.length > 0
+            ? parsed.membershipPlans
+            : [...DEFAULT_MEMBERSHIP_PLANS],
         settings: {
           ...DEFAULT_SETTINGS,
           ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
         },
         paymentRequests: Array.isArray(parsed.paymentRequests) ? parsed.paymentRequests : [],
         directMessages: Array.isArray(parsed.directMessages) ? parsed.directMessages : [],
+        viewerTasks:
+          Array.isArray(parsed.viewerTasks) && parsed.viewerTasks.length > 0
+            ? parsed.viewerTasks
+            : [...DEFAULT_VIEWER_TASKS],
+        completedTaskClaims:
+          parsed.completedTaskClaims && typeof parsed.completedTaskClaims === 'object'
+            ? parsed.completedTaskClaims
+            : {},
+        passwordResetRequests: Array.isArray(parsed.passwordResetRequests)
+          ? parsed.passwordResetRequests
+          : [],
+        appStats: {
+          totalVisits: Number(parsed.appStats?.totalVisits) || 0,
+          totalInstalls: Number(parsed.appStats?.totalInstalls) || 0,
+          lastUpdatedAt:
+            typeof parsed.appStats?.lastUpdatedAt === 'string'
+              ? parsed.appStats.lastUpdatedAt
+              : new Date().toISOString(),
+        },
+        ownerUserId: typeof parsed.ownerUserId === 'string' ? parsed.ownerUserId : undefined,
+        ownerPhone: typeof parsed.ownerPhone === 'string' ? parsed.ownerPhone : undefined,
+        ownerEmail: typeof parsed.ownerEmail === 'string' ? parsed.ownerEmail : undefined,
         ownerAdminHash:
           typeof parsed.ownerAdminHash === 'string' ? parsed.ownerAdminHash : undefined,
         ownerAdminSalt:
           typeof parsed.ownerAdminSalt === 'string' ? parsed.ownerAdminSalt : undefined,
+        sessionSecret:
+          typeof parsed.sessionSecret === 'string' && parsed.sessionSecret.length >= 32
+            ? parsed.sessionSecret
+            : undefined,
       };
     }
   } catch (err) {
@@ -324,36 +474,200 @@ function loadStore(): StoreState {
     reports: [],
     payouts: [],
     coinPacks: [...DEFAULT_COIN_PACKS],
+    membershipPlans: [...DEFAULT_MEMBERSHIP_PLANS],
     settings: { ...DEFAULT_SETTINGS },
     paymentRequests: [],
     directMessages: [],
+    viewerTasks: [...DEFAULT_VIEWER_TASKS],
+    completedTaskClaims: {},
+    passwordResetRequests: [],
+    appStats: {
+      totalVisits: 0,
+      totalInstalls: 0,
+      lastUpdatedAt: new Date().toISOString(),
+    },
   };
 }
 
 const store: StoreState = loadStore();
 
-function saveStore(): void {
+// Keep session secret stable across dev/prod server restarts
+const SESSION_SECRET = (() => {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16) {
+    return process.env.SESSION_SECRET.trim();
+  }
+  if (store.sessionSecret && store.sessionSecret.length >= 32) {
+    return store.sessionSecret;
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  store.sessionSecret = generated;
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf-8');
+    fs.writeFileSync(STORE_FILE, JSON.stringify(store), 'utf-8');
+  } catch {
+    // ignore initial persist error
+  }
+  return generated;
+})();
+
+let saveTimer: NodeJS.Timeout | null = null;
+function flushStoreToDisk(): void {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmpFile = `${STORE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(store), 'utf-8');
+    fs.renameSync(tmpFile, STORE_FILE);
   } catch (err) {
     console.error('Failed to persist store:', err);
   }
 }
 
+function saveStore(immediate = false): void {
+  if (immediate) {
+    flushStoreToDisk();
+    return;
+  }
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    flushStoreToDisk();
+  }, 250);
+}
+
+function normalizePhone(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {
+    return `+91${digits}`;
+  }
+  if (digits.length === 10) {
+    return `+91${digits}`;
+  }
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+${digits}`;
+  }
+  if (trimmed.startsWith('+') && digits.length >= 8 && digits.length <= 15) {
+    return `+${digits}`;
+  }
+  return null;
+}
+
+function maskPhone(phone?: string | null): string | null {
+  if (!phone) return null;
+  if (phone.length <= 6) return phone;
+  return `${phone.slice(0, 4)}••••${phone.slice(-3)}`;
+}
+
+function getEffectiveOwnerEmail(): string {
+  return (store.ownerEmail || OWNER_EMAIL).trim().toLowerCase();
+}
+
+function isUserOwner(u: StoredUser): boolean {
+  if (store.ownerUserId) {
+    return u.id === store.ownerUserId;
+  }
+  if (store.ownerPhone && u.phone && u.phone === store.ownerPhone) {
+    return true;
+  }
+  return Boolean(u.email && u.email.toLowerCase() === getEffectiveOwnerEmail());
+}
+
+function getActiveMembershipInfo(u: StoredUser): {
+  tier: MembershipTierId;
+  discountPercent: number;
+  expiresAt?: string;
+} {
+  if (
+    u.membershipTier &&
+    u.membershipTier !== 'none' &&
+    u.membershipExpiresAt &&
+    new Date(u.membershipExpiresAt).getTime() > Date.now()
+  ) {
+    const plan = store.membershipPlans.find((p) => p.id === u.membershipTier);
+    const discount = plan?.callDiscountPercent ?? u.membershipDiscountPercent ?? 0;
+    return {
+      tier: u.membershipTier,
+      discountPercent: discount,
+      expiresAt: u.membershipExpiresAt,
+    };
+  }
+  return { tier: 'none', discountPercent: 0 };
+}
+
 function toPublicUser(u: StoredUser): PublicUser {
+  const mem = getActiveMembershipInfo(u);
   return {
     id: u.id,
     name: u.name,
     email: u.email,
+    phone: u.phone,
     gender: u.gender === 'female' ? 'female' : 'male',
     role: u.role === 'host' && u.gender === 'female' ? 'host' : 'viewer',
     coinBalance: u.coinBalance,
     isHost: u.isHost,
+    isOwner: isUserOwner(u),
+    membershipTier: mem.tier,
+    membershipExpiresAt: mem.expiresAt,
+    membershipDiscountPercent: mem.discountPercent,
     createdAt: u.createdAt,
   };
+}
+
+type OtpPurpose = 'register' | 'login' | 'forgot' | 'owner';
+
+interface OtpChallenge {
+  codeHash: string;
+  salt: string;
+  purpose: OtpPurpose;
+  expiresAt: number;
+  attempts: number;
+  lastSentAt: number;
+}
+
+const otpChallenges = new Map<string, OtpChallenge>();
+
+function verifyOtpChallenge(phone: string, purpose: OtpPurpose, code: string): { ok: boolean; error?: string } {
+  const key = `${purpose}:${phone}`;
+  const challenge = otpChallenges.get(key);
+  if (!challenge) {
+    return { ok: false, error: 'Please request a 6-digit OTP first.' };
+  }
+  if (Date.now() > challenge.expiresAt) {
+    otpChallenges.delete(key);
+    return { ok: false, error: 'This OTP has expired. Please request a new OTP.' };
+  }
+  if (challenge.attempts >= 5) {
+    otpChallenges.delete(key);
+    return { ok: false, error: 'Too many invalid OTP attempts. Please request a new OTP.' };
+  }
+
+  const cleanCode = code.replace(/\D/g, '').slice(0, 6);
+  if (cleanCode.length !== 6) {
+    challenge.attempts += 1;
+    return { ok: false, error: 'Please enter the 6-digit OTP.' };
+  }
+
+  const computed = crypto.scryptSync(cleanCode, challenge.salt, 32);
+  const stored = Buffer.from(challenge.codeHash, 'hex');
+  if (computed.length !== stored.length || !crypto.timingSafeEqual(computed, stored)) {
+    challenge.attempts += 1;
+    return {
+      ok: false,
+      error: `Incorrect OTP (${Math.max(0, 5 - challenge.attempts)} attempts left).`,
+    };
+  }
+
+  otpChallenges.delete(key);
+  return { ok: true };
 }
 
 function hashPassword(password: string, salt: string): string {
@@ -651,33 +965,155 @@ app.get('/api/bootstrap', (_req, res) => {
   res.json({
     hosts: store.hosts.map(toPublicHost),
     coinPacks: store.coinPacks,
+    membershipPlans: store.membershipPlans,
+    membershipHeroPosterUrl: MEMBERSHIP_HERO_POSTER_URL,
     settings: store.settings,
+    viewerTasks: store.viewerTasks.filter((t) => t.isActive),
+    ownerSetupOpen: !store.ownerUserId && store.users.length === 0,
+  });
+});
+
+app.post('/api/analytics/visit', (_req, res) => {
+  store.appStats.totalVisits += 1;
+  store.appStats.lastUpdatedAt = new Date().toISOString();
+  saveStore();
+  res.json({ ok: true, totalVisits: store.appStats.totalVisits });
+});
+
+app.post('/api/analytics/install', (_req, res) => {
+  store.appStats.totalInstalls += 1;
+  store.appStats.lastUpdatedAt = new Date().toISOString();
+  saveStore();
+  res.json({ ok: true, totalInstalls: store.appStats.totalInstalls });
+});
+
+app.post('/api/auth/otp/send', async (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const rawPurpose = req.body?.purpose;
+  const purpose: OtpPurpose =
+    rawPurpose === 'login' || rawPurpose === 'forgot' || rawPurpose === 'owner'
+      ? rawPurpose
+      : 'register';
+
+  if (!phone) {
+    res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+    return;
+  }
+
+  const existingUser = store.users.find((u) => u.phone === phone);
+  if (purpose === 'register' && existingUser) {
+    res.status(409).json({ error: 'This mobile number is already registered. Please Sign In with OTP.' });
+    return;
+  }
+  if ((purpose === 'login' || purpose === 'forgot') && !existingUser) {
+    res.status(404).json({ error: 'No account found with this mobile number. Please Create Account first.' });
+    return;
+  }
+  if (purpose === 'owner') {
+    if (!existingUser || !isUserOwner(existingUser)) {
+      res.status(403).json({ error: 'This mobile number is not bound to the Platform Owner account.' });
+      return;
+    }
+  }
+
+  const key = `${purpose}:${phone}`;
+  const prev = otpChallenges.get(key);
+  if (prev && Date.now() - prev.lastSentAt < 15_000) {
+    const waitSec = Math.ceil((15_000 - (Date.now() - prev.lastSentAt)) / 1000);
+    res.status(429).json({ error: `Please wait ${waitSec}s before requesting another OTP.` });
+    return;
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const salt = crypto.randomBytes(16).toString('hex');
+  const codeHash = crypto.scryptSync(code, salt, 32).toString('hex');
+
+  otpChallenges.set(key, {
+    codeHash,
+    salt,
+    purpose,
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    attempts: 0,
+    lastSentAt: Date.now(),
+  });
+
+  // Optional live SMS delivery if FAST2SMS_API_KEY is configured in environment
+  const smsKey = (process.env.FAST2SMS_API_KEY || '').trim();
+  if (smsKey) {
+    try {
+      const localNumber = phone.replace(/^\+91/, '');
+      await fetch('https://www.fast2sms.com/dev/bulkV2', {
+        method: 'POST',
+        headers: {
+          authorization: smsKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          variables_values: code,
+          route: 'otp',
+          numbers: localNumber,
+        }),
+      });
+      res.json({
+        ok: true,
+        phone,
+        deliveryMode: 'sms',
+        expiresInSeconds: 300,
+      });
+      return;
+    } catch (err) {
+      console.error('Fast2SMS delivery error, falling back:', err);
+    }
+  }
+
+  res.json({
+    ok: true,
+    phone,
+    deliveryMode: 'instant_relay',
+    relayOtp: code,
+    expiresInSeconds: 300,
   });
 });
 
 app.post('/api/auth/register', (req, res) => {
   const name = sanitizeText(req.body?.name, 60);
-  const email = sanitizeText(req.body?.email, 120).toLowerCase();
+  const phone = normalizePhone(req.body?.phone);
+  const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+  const rawEmail = sanitizeText(req.body?.email, 120).toLowerCase();
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const gender: UserGender = req.body?.gender === 'female' ? 'female' : 'male';
   const requestedRole: UserRole = req.body?.role === 'host' ? 'host' : 'viewer';
-  // Only female users are allowed to register as Host; male users are strictly Viewer
   const role: UserRole = gender === 'female' && requestedRole === 'host' ? 'host' : 'viewer';
 
   if (name.length < 2) {
     res.status(400).json({ error: 'Please enter a valid display name (at least 2 characters).' });
     return;
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    res.status(400).json({ error: 'Please enter a valid email address.' });
+  if (!phone) {
+    res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+    return;
+  }
+  const otpCheck = verifyOtpChallenge(phone, 'register', otp);
+  if (!otpCheck.ok) {
+    res.status(400).json({ error: otpCheck.error });
     return;
   }
   if (password.length < 6 || password.length > 100) {
     res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
     return;
   }
-  if (store.users.some((u) => u.email === email)) {
-    res.status(409).json({ error: 'An account with this email already exists. Please sign in.' });
+  if (store.users.some((u) => u.phone === phone)) {
+    res.status(409).json({ error: 'This mobile number is already registered. Please sign in.' });
+    return;
+  }
+
+  const email =
+    rawEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
+      ? rawEmail
+      : `${phone.replace(/\D/g, '')}@milaap.mobile`;
+
+  if (rawEmail && store.users.some((u) => u.email === email)) {
+    res.status(409).json({ error: 'An account with this email already exists.' });
     return;
   }
 
@@ -688,23 +1124,35 @@ app.post('/api/auth/register', (req, res) => {
     id: `usr_${crypto.randomUUID()}`,
     name,
     email,
+    phone,
     gender,
     role,
     passwordHash,
     passwordSalt: salt,
     coinBalance: welcomeCoins,
     isHost: role === 'host',
+    membershipTier: 'none',
     createdAt: new Date().toISOString(),
   };
 
   store.users.push(user);
+
+  // Bind the very first newly created account as Platform Owner when no owner user is bound yet
+  let becameOwner = false;
+  if (!store.ownerUserId && store.users.length === 1) {
+    store.ownerUserId = user.id;
+    store.ownerPhone = user.phone;
+    store.ownerEmail = user.email;
+    becameOwner = true;
+  }
+
   if (welcomeCoins > 0) {
     store.transactions.unshift({
       id: `tx_${crypto.randomUUID()}`,
       userId: user.id,
       type: 'welcome_bonus',
       amountCoins: welcomeCoins,
-      description: 'Welcome starter coins upon Viewer registration',
+      description: 'Welcome starter coins upon registration',
       createdAt: new Date().toISOString(),
       referenceId: `welcome_${user.id.slice(0, 8)}`,
     });
@@ -737,22 +1185,33 @@ app.post('/api/auth/register', (req, res) => {
     broadcastHosts();
   }
 
-  saveStore();
+  saveStore(true);
 
   const token = signToken(user.id);
   res.status(201).json({
     token,
     user: toPublicUser(user),
+    becameOwner,
   });
 });
 
-app.post('/api/auth/login', (req, res) => {
-  const email = sanitizeText(req.body?.email, 120).toLowerCase();
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+app.post('/api/auth/login-otp', (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+  if (!phone) {
+    res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+    return;
+  }
 
-  const user = store.users.find((u) => u.email === email);
-  if (!user || !verifyPassword(password, user.passwordSalt, user.passwordHash)) {
-    res.status(401).json({ error: 'Invalid email or password.' });
+  const user = store.users.find((u) => u.phone === phone);
+  if (!user) {
+    res.status(404).json({ error: 'No account found for this mobile number. Please Create Account first.' });
+    return;
+  }
+
+  const otpCheck = verifyOtpChallenge(phone, 'login', otp);
+  if (!otpCheck.ok) {
+    res.status(401).json({ error: otpCheck.error });
     return;
   }
 
@@ -760,6 +1219,149 @@ app.post('/api/auth/login', (req, res) => {
   res.json({
     token,
     user: toPublicUser(user),
+  });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const identifierRaw = sanitizeText(req.body?.identifier || req.body?.phone || req.body?.email, 120);
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const asPhone = normalizePhone(identifierRaw);
+  const asEmail = identifierRaw.toLowerCase();
+
+  const user = store.users.find(
+    (u) => (asPhone && u.phone === asPhone) || (asEmail && u.email === asEmail)
+  );
+  if (!user || !verifyPassword(password, user.passwordSalt, user.passwordHash)) {
+    res.status(401).json({ error: 'Invalid mobile number/email or password.' });
+    return;
+  }
+
+  const token = signToken(user.id);
+  res.json({
+    token,
+    user: toPublicUser(user),
+  });
+});
+
+app.post('/api/auth/reset-password-otp', (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+  if (!phone) {
+    res.status(400).json({ error: 'Please enter your registered 10-digit mobile number.' });
+    return;
+  }
+  const user = store.users.find((u) => u.phone === phone);
+  if (!user) {
+    res.status(404).json({ error: 'No account found with this mobile number.' });
+    return;
+  }
+
+  const otpCheck = verifyOtpChallenge(phone, 'forgot', otp);
+  if (!otpCheck.ok) {
+    res.status(400).json({ error: otpCheck.error });
+    return;
+  }
+
+  if (newPassword.length < 6 || newPassword.length > 100) {
+    res.status(400).json({ error: 'New password must be between 6 and 100 characters.' });
+    return;
+  }
+
+  const nextSalt = crypto.randomBytes(16).toString('hex');
+  user.passwordSalt = nextSalt;
+  user.passwordHash = hashPassword(newPassword, nextSalt);
+
+  const now = new Date().toISOString();
+  for (const r of store.passwordResetRequests) {
+    if (r.userId === user.id && r.status === 'pending') {
+      r.status = 'completed';
+      r.resolvedAt = now;
+    }
+  }
+  saveStore(true);
+
+  const token = signToken(user.id);
+  res.json({
+    ok: true,
+    token,
+    user: toPublicUser(user),
+  });
+});
+
+app.post('/api/auth/change-password', (req, res) => {
+  const user = extractBearerUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'Please sign in to update your password.' });
+    return;
+  }
+
+  const currentPassword =
+    typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+  const newPassword =
+    typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+  if (!verifyPassword(currentPassword, user.passwordSalt, user.passwordHash)) {
+    res.status(401).json({ error: 'Current password is incorrect.' });
+    return;
+  }
+  if (newPassword.length < 6 || newPassword.length > 100) {
+    res.status(400).json({ error: 'New password must be between 6 and 100 characters.' });
+    return;
+  }
+
+  const nextSalt = crypto.randomBytes(16).toString('hex');
+  user.passwordSalt = nextSalt;
+  user.passwordHash = hashPassword(newPassword, nextSalt);
+  saveStore(true);
+
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/forgot-password-request', (req, res) => {
+  const identifier = sanitizeText(req.body?.phone || req.body?.email, 120);
+  const asPhone = normalizePhone(identifier);
+  const asEmail = identifier.toLowerCase();
+  const note = sanitizeText(req.body?.note, 160);
+
+  if (!asPhone && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(asEmail)) {
+    res.status(400).json({ error: 'Please enter a valid mobile number or email.' });
+    return;
+  }
+
+  const matchedUser = store.users.find(
+    (u) => (asPhone && u.phone === asPhone) || (asEmail && u.email === asEmail)
+  );
+  if (matchedUser) {
+    const fiveMinAgo = Date.now() - 5 * 60 * 1000;
+    const recentPending = store.passwordResetRequests.some(
+      (r) =>
+        r.userId === matchedUser.id &&
+        r.status === 'pending' &&
+        new Date(r.createdAt).getTime() > fiveMinAgo
+    );
+    if (!recentPending) {
+      store.passwordResetRequests.unshift({
+        id: `pwr_${crypto.randomUUID()}`,
+        userId: matchedUser.id,
+        userName: matchedUser.name,
+        userEmail: matchedUser.phone || matchedUser.email,
+        note: note || undefined,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      });
+      if (store.passwordResetRequests.length > 100) {
+        store.passwordResetRequests.length = 100;
+      }
+      saveStore(true);
+    }
+  }
+
+  res.json({
+    ok: true,
+    message:
+      'Password reset request sent to Owner Console. You can also reset instantly using Mobile OTP.',
   });
 });
 
@@ -783,6 +1385,7 @@ app.get('/api/me', (req, res) => {
   const directMessages = store.directMessages
     .filter((m) => m.senderId === user.id || m.receiverId === user.id)
     .slice(-300);
+  const claimedTaskIds = store.completedTaskClaims[user.id] || [];
 
   res.json({
     user: toPublicUser(user),
@@ -793,6 +1396,69 @@ app.get('/api/me', (req, res) => {
     payouts,
     paymentRequests,
     directMessages,
+    claimedTaskIds,
+  });
+});
+
+app.post('/api/tasks/:id/claim', (req, res) => {
+  const user = extractBearerUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'Please sign in to claim task coins.' });
+    return;
+  }
+  if (user.role === 'host') {
+    res.status(403).json({ error: 'Starter coin tasks are reserved for Viewer accounts.' });
+    return;
+  }
+
+  const taskId = sanitizeText(req.params.id, 60);
+  const task = store.viewerTasks.find((t) => t.id === taskId && t.isActive);
+  if (!task) {
+    res.status(404).json({ error: 'This task is no longer active.' });
+    return;
+  }
+
+  const claimed = store.completedTaskClaims[user.id] || [];
+  if (claimed.includes(task.id)) {
+    res.status(409).json({ error: 'You have already claimed this limited task reward.' });
+    return;
+  }
+
+  if (task.actionType === 'first_chat') {
+    const hasSentChat = store.directMessages.some((m) => m.senderId === user.id);
+    if (!hasSentChat) {
+      res.status(400).json({
+        error: 'Send at least 1 message in the Chats tab first, then tap Claim!',
+      });
+      return;
+    }
+  }
+
+  user.coinBalance += task.rewardCoins;
+  claimed.push(task.id);
+  store.completedTaskClaims[user.id] = claimed;
+
+  const tx: WalletTransaction = {
+    id: `tx_${crypto.randomUUID()}`,
+    userId: user.id,
+    type: 'task_reward',
+    amountCoins: task.rewardCoins,
+    description: `Task Reward: ${task.title}`,
+    createdAt: new Date().toISOString(),
+    referenceId: `TASK_${task.id.slice(-6).toUpperCase()}`,
+  };
+  store.transactions.unshift(tx);
+  saveStore();
+
+  sendToUser(user.id, {
+    type: 'wallet:updated',
+    coinBalance: user.coinBalance,
+  });
+
+  res.json({
+    user: toPublicUser(user),
+    transaction: tx,
+    claimedTaskIds: claimed,
   });
 });
 
@@ -891,9 +1557,97 @@ app.post('/api/wallet/payment-requests', (req, res) => {
   };
 
   store.paymentRequests.unshift(pr);
-  saveStore();
+  saveStore(true);
 
   res.status(201).json({ paymentRequest: pr });
+});
+
+app.post('/api/membership/subscribe', (req, res) => {
+  const user = extractBearerUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'Please sign in to activate a Membership pass.' });
+    return;
+  }
+
+  const tierId = sanitizeText(req.body?.tierId, 20) as Exclude<MembershipTierId, 'none'>;
+  const plan = store.membershipPlans.find((p) => p.id === tierId);
+  if (!plan) {
+    res.status(400).json({ error: 'Invalid membership plan selected.' });
+    return;
+  }
+
+  const upiActive = Boolean(
+    store.settings.upiPaymentsEnabled &&
+      (store.settings.upiId.trim().length > 0 || store.settings.scannerImageDataUrl)
+  );
+
+  if (upiActive) {
+    const utr = sanitizeText(req.body?.utr, 60);
+    const note = sanitizeText(req.body?.note, 160);
+    if (utr.length < 6 || !/^[a-zA-Z0-9._-]+$/.test(utr)) {
+      res.status(400).json({
+        error: 'Please enter a valid 6+ character UPI UTR / Transaction ID after payment.',
+      });
+      return;
+    }
+    const duplicatePending = store.paymentRequests.some(
+      (p) => p.utr.toLowerCase() === utr.toLowerCase() && p.status !== 'rejected'
+    );
+    if (duplicatePending) {
+      res.status(409).json({ error: 'This UTR / Transaction ID has already been submitted.' });
+      return;
+    }
+
+    const pr: CoinPaymentRequest = {
+      id: `pr_${crypto.randomUUID()}`,
+      userId: user.id,
+      userName: user.name,
+      userEmail: user.phone || user.email,
+      packId: `membership_${plan.id}`,
+      packLabel: `${plan.name} Membership (30 Days)`,
+      coins: plan.monthlyBonusCoins,
+      bonusCoins: 0,
+      amountInr: plan.priceInr,
+      utr,
+      note: note || `VIP Pass: ${plan.callDiscountPercent}% call discount + ${plan.monthlyBonusCoins} coins`,
+      membershipTierId: plan.id,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    store.paymentRequests.unshift(pr);
+    saveStore(true);
+    res.status(201).json({ pending: true, paymentRequest: pr });
+    return;
+  }
+
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  user.membershipTier = plan.id;
+  user.membershipExpiresAt = expiresAt;
+  user.membershipDiscountPercent = plan.callDiscountPercent;
+  user.coinBalance += plan.monthlyBonusCoins;
+
+  const tx: WalletTransaction = {
+    id: `tx_${crypto.randomUUID()}`,
+    userId: user.id,
+    type: 'membership_bonus',
+    amountCoins: plan.monthlyBonusCoins,
+    description: `${plan.name} Membership Activated (+${plan.monthlyBonusCoins} coins · ₹${plan.priceInr})`,
+    createdAt: new Date().toISOString(),
+    referenceId: `VIP_${plan.id.toUpperCase()}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+  };
+  store.transactions.unshift(tx);
+  saveStore(true);
+
+  sendToUser(user.id, {
+    type: 'wallet:updated',
+    coinBalance: user.coinBalance,
+  });
+
+  res.json({
+    pending: false,
+    user: toPublicUser(user),
+    transaction: tx,
+  });
 });
 
 app.post('/api/hosts/profile', (req, res) => {
@@ -1308,7 +2062,18 @@ app.get('/api/owner/status', (_req, res) => {
   const viaEnv = envPass.length > 0;
   const hasPin = Boolean(store.ownerAdminHash && store.ownerAdminSalt);
   const configured = viaEnv || hasPin;
-  res.json({ configured, viaEnv, hasPin, ownerEmail: OWNER_EMAIL });
+  const ownerUser = store.ownerUserId
+    ? store.users.find((u) => u.id === store.ownerUserId)
+    : store.users.find((u) => u.phone === store.ownerPhone || u.email === getEffectiveOwnerEmail());
+  res.json({
+    configured,
+    viaEnv,
+    hasPin,
+    ownerAccountExists: Boolean(ownerUser),
+    ownerBound: Boolean(store.ownerUserId),
+    ownerPhoneMasked: maskPhone(ownerUser?.phone || store.ownerPhone),
+    ownerEmail: getEffectiveOwnerEmail(),
+  });
 });
 
 app.post('/api/owner/session-from-user', (req, res) => {
@@ -1317,8 +2082,44 @@ app.post('/api/owner/session-from-user', (req, res) => {
     res.status(401).json({ error: 'Please sign in first.' });
     return;
   }
-  if (user.email.toLowerCase() !== OWNER_EMAIL) {
+  if (!isUserOwner(user)) {
     res.status(403).json({ error: 'This account does not have Owner permissions.' });
+    return;
+  }
+  res.json({ token: signOwnerToken() });
+});
+
+app.post('/api/owner/login-phone', (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+  if (!phone) {
+    res.status(400).json({ error: 'Please enter your Owner 10-digit mobile number.' });
+    return;
+  }
+
+  const user = store.users.find((u) => u.phone === phone);
+  if (!user || !isUserOwner(user)) {
+    res.status(403).json({
+      error:
+        'This mobile number is not registered as the Platform Owner yet. Create your Owner account first or use Owner PIN.',
+    });
+    return;
+  }
+
+  if (otp) {
+    const check = verifyOtpChallenge(phone, 'owner', otp);
+    if (!check.ok) {
+      res.status(401).json({ error: check.error });
+      return;
+    }
+    res.json({ token: signOwnerToken() });
+    return;
+  }
+
+  if (!verifyPassword(password, user.passwordSalt, user.passwordHash)) {
+    res.status(401).json({ error: 'Incorrect account password. Try signing in with Owner OTP.' });
     return;
   }
   res.json({ token: signOwnerToken() });
@@ -1327,13 +2128,24 @@ app.post('/api/owner/session-from-user', (req, res) => {
 app.post('/api/owner/login-email', (req, res) => {
   const email = sanitizeText(req.body?.email, 120).toLowerCase();
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  if (email !== OWNER_EMAIL) {
+  const ownerEmail = getEffectiveOwnerEmail();
+  if (email !== ownerEmail && !store.users.some((u) => u.email === email && isUserOwner(u))) {
     res.status(403).json({ error: 'This email is not registered as the Platform Owner.' });
     return;
   }
-  const user = store.users.find((u) => u.email === email);
-  if (!user || !verifyPassword(password, user.passwordSalt, user.passwordHash)) {
-    res.status(401).json({ error: 'Incorrect account password.' });
+  const user = store.users.find((u) => u.email === email && isUserOwner(u));
+  if (!user) {
+    res.status(404).json({
+      error:
+        'Owner account is not created yet on this server. Create your account with Mobile + OTP first or use Owner PIN.',
+    });
+    return;
+  }
+  if (!verifyPassword(password, user.passwordSalt, user.passwordHash)) {
+    res.status(401).json({
+      error:
+        'Incorrect account password. Use Mobile + OTP or update your password from Security.',
+    });
     return;
   }
   res.json({ token: signOwnerToken() });
@@ -1355,7 +2167,7 @@ app.post('/api/owner/claim', (req, res) => {
   const salt = crypto.randomBytes(16).toString('hex');
   store.ownerAdminSalt = salt;
   store.ownerAdminHash = hashPassword(passcode, salt);
-  saveStore();
+  saveStore(true);
 
   res.status(201).json({ token: signOwnerToken() });
 });
@@ -1404,16 +2216,146 @@ app.post('/api/owner/change-passcode', (req, res) => {
   const newSalt = crypto.randomBytes(16).toString('hex');
   store.ownerAdminSalt = newSalt;
   store.ownerAdminHash = hashPassword(newPasscode, newSalt);
-  saveStore();
+  saveStore(true);
 
   res.json({ ok: true, token: signOwnerToken() });
+});
+
+app.post('/api/owner/setup-owner-account', (req, res) => {
+  if (!verifyOwnerRequest(req)) {
+    res.status(401).json({ error: 'Owner authentication required.' });
+    return;
+  }
+
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const name = sanitizeText(req.body?.name, 60);
+  const phone = normalizePhone(req.body?.phone);
+  if (password.length < 6 || password.length > 100) {
+    res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
+    return;
+  }
+
+  const salt = crypto.randomBytes(16).toString('hex');
+  const passwordHash = hashPassword(password, salt);
+  const existing = store.ownerUserId
+    ? store.users.find((u) => u.id === store.ownerUserId)
+    : store.users.find((u) => u.email === getEffectiveOwnerEmail());
+
+  if (existing) {
+    existing.passwordSalt = salt;
+    existing.passwordHash = passwordHash;
+    if (phone) {
+      existing.phone = phone;
+      store.ownerPhone = phone;
+    }
+    if (name.length >= 2) {
+      existing.name = name;
+    }
+    store.ownerUserId = existing.id;
+  } else {
+    const newUser: StoredUser = {
+      id: `usr_${crypto.randomUUID()}`,
+      name: name.length >= 2 ? name : 'Anjali Kushwah',
+      email: getEffectiveOwnerEmail(),
+      phone: phone || undefined,
+      gender: 'female',
+      role: 'viewer',
+      passwordHash,
+      passwordSalt: salt,
+      coinBalance: 50,
+      isHost: false,
+      membershipTier: 'none',
+      createdAt: new Date().toISOString(),
+    };
+    store.users.push(newUser);
+    store.ownerUserId = newUser.id;
+    store.ownerPhone = newUser.phone;
+    store.transactions.unshift({
+      id: `tx_${crypto.randomUUID()}`,
+      userId: newUser.id,
+      type: 'welcome_bonus',
+      amountCoins: 50,
+      description: 'Owner account starter coins',
+      createdAt: new Date().toISOString(),
+      referenceId: `welcome_${newUser.id.slice(0, 8)}`,
+    });
+  }
+
+  saveStore(true);
+  res.json({ ok: true, ownerAccountExists: true });
+});
+
+app.post('/api/owner/users/:id/make-owner', (req, res) => {
+  if (!verifyOwnerRequest(req)) {
+    res.status(401).json({ error: 'Owner authentication required.' });
+    return;
+  }
+  const userId = sanitizeText(req.params.id, 80);
+  const targetUser = store.users.find((u) => u.id === userId);
+  if (!targetUser) {
+    res.status(404).json({ error: 'User account not found.' });
+    return;
+  }
+  store.ownerUserId = targetUser.id;
+  store.ownerPhone = targetUser.phone;
+  store.ownerEmail = targetUser.email;
+  saveStore(true);
+  res.json(buildOwnerOverview());
+});
+
+app.post('/api/owner/users/:id/membership', (req, res) => {
+  if (!verifyOwnerRequest(req)) {
+    res.status(401).json({ error: 'Owner authentication required.' });
+    return;
+  }
+  const userId = sanitizeText(req.params.id, 80);
+  const tierId = sanitizeText(req.body?.tierId, 20) as MembershipTierId;
+  const targetUser = store.users.find((u) => u.id === userId);
+  if (!targetUser) {
+    res.status(404).json({ error: 'User account not found.' });
+    return;
+  }
+
+  if (tierId === 'none') {
+    targetUser.membershipTier = 'none';
+    targetUser.membershipExpiresAt = undefined;
+    targetUser.membershipDiscountPercent = 0;
+  } else {
+    const plan = store.membershipPlans.find((p) => p.id === tierId);
+    if (!plan) {
+      res.status(400).json({ error: 'Invalid membership tier.' });
+      return;
+    }
+    targetUser.membershipTier = plan.id;
+    targetUser.membershipExpiresAt = new Date(
+      Date.now() + 30 * 24 * 60 * 60 * 1000
+    ).toISOString();
+    targetUser.membershipDiscountPercent = plan.callDiscountPercent;
+    targetUser.coinBalance += plan.monthlyBonusCoins;
+    store.transactions.unshift({
+      id: `tx_${crypto.randomUUID()}`,
+      userId: targetUser.id,
+      type: 'membership_bonus',
+      amountCoins: plan.monthlyBonusCoins,
+      description: `Owner granted ${plan.name} VIP Membership (+${plan.monthlyBonusCoins} coins)`,
+      createdAt: new Date().toISOString(),
+      referenceId: `VIP_OWN_${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+    });
+  }
+
+  saveStore(true);
+  sendToUser(targetUser.id, {
+    type: 'wallet:updated',
+    coinBalance: targetUser.coinBalance,
+  });
+  res.json(buildOwnerOverview());
 });
 
 function buildOwnerOverview() {
   let grossRevenueInr = 0;
   let totalRechargedCoins = 0;
   for (const tx of store.transactions) {
-    if (tx.type === 'recharge' && tx.amountCoins > 0) {
+    if ((tx.type === 'recharge' || tx.type === 'membership_bonus') && tx.amountCoins > 0) {
       totalRechargedCoins += tx.amountCoins;
       const inrMatch = tx.description.match(/₹(\d+)/);
       if (inrMatch) {
@@ -1439,9 +2381,43 @@ function buildOwnerOverview() {
     return {
       ...h,
       verificationStatus: h.verificationStatus || 'unverified',
-      ownerEmail: ownerUser?.email,
+      ownerEmail: ownerUser?.phone || ownerUser?.email,
     };
   });
+
+  const onlineUserIds = new Set<string>();
+  for (const [uid, sockets] of userSockets.entries()) {
+    if (sockets.size > 0) onlineUserIds.add(uid);
+  }
+
+  const usersForOwner: OwnerUserSummary[] = store.users
+    .map((u) => {
+      const mem = getActiveMembershipInfo(u);
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone,
+        gender: u.gender,
+        role: u.role,
+        coinBalance: u.coinBalance,
+        isOnline: onlineUserIds.has(u.id),
+        isOwner: isUserOwner(u),
+        membershipTier: mem.tier,
+        tasksClaimedCount: (store.completedTaskClaims[u.id] || []).length,
+        createdAt: u.createdAt,
+      };
+    })
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const onlineViewersCount = usersForOwner.filter((u) => u.role === 'viewer' && u.isOnline).length;
+  const activeMembersCount = usersForOwner.filter(
+    (u) => u.membershipTier && u.membershipTier !== 'none'
+  ).length;
+  const totalTasksClaimed = Object.values(store.completedTaskClaims).reduce(
+    (sum, list) => sum + list.length,
+    0
+  );
 
   return {
     metrics: {
@@ -1456,6 +2432,13 @@ function buildOwnerOverview() {
       totalViewers: store.users.filter((u) => u.role === 'viewer').length,
       totalHosts: store.hosts.length,
       onlineHosts: store.hosts.filter((h) => h.isOnline).length,
+      onlineViewersCount,
+      onlineUsersCount: onlineUserIds.size,
+      activeLiveConnections: wss.clients.size,
+      appDownloadsCount: store.appStats.totalInstalls,
+      totalAppVisits: store.appStats.totalVisits,
+      totalDirectMessages: store.directMessages.length,
+      totalTasksClaimed,
       verifiedHosts: hostsForOwner.filter((h) => h.verificationStatus === 'verified').length,
       verifyingHosts: hostsForOwner.filter(
         (h) => h.verificationStatus === 'verifying' || h.verificationStatus === 'unverified'
@@ -1464,9 +2447,19 @@ function buildOwnerOverview() {
       pendingPayoutsCount: pendingPayouts.length,
       pendingPayoutsInr,
       pendingPaymentRequestsCount,
+      pendingPasswordResetsCount: store.passwordResetRequests.filter(
+        (r) => r.status === 'pending'
+      ).length,
+      activeMembersCount,
+      ownerBound: Boolean(store.ownerUserId),
+      ownerPhone: maskPhone(store.ownerPhone),
     },
     settings: store.settings,
     coinPacks: store.coinPacks,
+    membershipPlans: store.membershipPlans,
+    viewerTasks: store.viewerTasks,
+    users: usersForOwner,
+    passwordResetRequests: store.passwordResetRequests.slice(0, 60),
     paymentRequests: store.paymentRequests.slice(0, 80),
     payouts: store.payouts.slice(0, 60),
     hosts: hostsForOwner,
@@ -1597,6 +2590,7 @@ app.post('/api/owner/settings', (req, res) => {
     type: 'settings:updated',
     settings: store.settings,
     coinPacks: store.coinPacks,
+    viewerTasks: store.viewerTasks.filter((t) => t.isActive),
   });
 
   res.json(buildOwnerOverview());
@@ -1655,6 +2649,7 @@ app.post('/api/owner/coin-packs', (req, res) => {
     type: 'settings:updated',
     settings: store.settings,
     coinPacks: store.coinPacks,
+    viewerTasks: store.viewerTasks.filter((t) => t.isActive),
   });
 
   res.json(buildOwnerOverview());
@@ -1681,7 +2676,197 @@ app.delete('/api/owner/coin-packs/:id', (req, res) => {
     type: 'settings:updated',
     settings: store.settings,
     coinPacks: store.coinPacks,
+    viewerTasks: store.viewerTasks.filter((t) => t.isActive),
   });
+  res.json(buildOwnerOverview());
+});
+
+app.post('/api/owner/tasks', (req, res) => {
+  if (!verifyOwnerRequest(req)) {
+    res.status(401).json({ error: 'Owner authentication required.' });
+    return;
+  }
+
+  const id = sanitizeText(req.body?.id, 60) || `task_${crypto.randomBytes(4).toString('hex')}`;
+  const title = sanitizeText(req.body?.title, 80);
+  const description = sanitizeText(req.body?.description, 200);
+  const rewardCoins = Math.round(Number(req.body?.rewardCoins));
+  const rawAction = req.body?.actionType as ViewerTaskActionType;
+  const actionType: ViewerTaskActionType =
+    rawAction === 'daily_checkin' ||
+    rawAction === 'first_chat' ||
+    rawAction === 'save_favorite' ||
+    rawAction === 'join_telegram' ||
+    rawAction === 'custom'
+      ? rawAction
+      : 'custom';
+  const rawUrl = sanitizeText(req.body?.actionUrl, 200);
+  const actionUrl =
+    rawUrl && /^https?:\/\//i.test(rawUrl) ? rawUrl : undefined;
+  const isActive = req.body?.isActive !== false;
+
+  if (title.length < 2) {
+    res.status(400).json({ error: 'Task title must be at least 2 characters.' });
+    return;
+  }
+  if (!Number.isFinite(rewardCoins) || rewardCoins < 1 || rewardCoins > 1000) {
+    res.status(400).json({ error: 'Task reward coins must be between 1 and 1,000.' });
+    return;
+  }
+
+  const existing = store.viewerTasks.find((t) => t.id === id);
+  if (existing) {
+    existing.title = title;
+    existing.description = description || existing.description;
+    existing.rewardCoins = rewardCoins;
+    existing.actionType = actionType;
+    existing.actionUrl = actionUrl;
+    existing.isActive = isActive;
+  } else {
+    store.viewerTasks.unshift({
+      id,
+      title,
+      description: description || `Complete "${title}" to earn ${rewardCoins} limited coins.`,
+      rewardCoins,
+      actionType,
+      actionUrl,
+      isActive,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  saveStore();
+  broadcastAll({
+    type: 'settings:updated',
+    settings: store.settings,
+    coinPacks: store.coinPacks,
+    viewerTasks: store.viewerTasks.filter((t) => t.isActive),
+  });
+  res.json(buildOwnerOverview());
+});
+
+app.delete('/api/owner/tasks/:id', (req, res) => {
+  if (!verifyOwnerRequest(req)) {
+    res.status(401).json({ error: 'Owner authentication required.' });
+    return;
+  }
+  const taskId = sanitizeText(req.params.id, 60);
+  const idx = store.viewerTasks.findIndex((t) => t.id === taskId);
+  if (idx === -1) {
+    res.status(404).json({ error: 'Task not found.' });
+    return;
+  }
+  store.viewerTasks.splice(idx, 1);
+  saveStore();
+  broadcastAll({
+    type: 'settings:updated',
+    settings: store.settings,
+    coinPacks: store.coinPacks,
+    viewerTasks: store.viewerTasks.filter((t) => t.isActive),
+  });
+  res.json(buildOwnerOverview());
+});
+
+app.post('/api/owner/users/:id/coins', (req, res) => {
+  if (!verifyOwnerRequest(req)) {
+    res.status(401).json({ error: 'Owner authentication required.' });
+    return;
+  }
+  const userId = sanitizeText(req.params.id, 80);
+  const deltaCoins = Math.round(Number(req.body?.deltaCoins));
+  const reason = sanitizeText(req.body?.reason, 140);
+
+  if (!Number.isFinite(deltaCoins) || deltaCoins === 0 || Math.abs(deltaCoins) > 100000) {
+    res.status(400).json({ error: 'Coin adjustment must be a non-zero number (max 100,000).' });
+    return;
+  }
+
+  const targetUser = store.users.find((u) => u.id === userId);
+  if (!targetUser) {
+    res.status(404).json({ error: 'User account not found.' });
+    return;
+  }
+
+  const prevBalance = targetUser.coinBalance;
+  const nextBalance = Math.max(0, prevBalance + deltaCoins);
+  const actualDelta = nextBalance - prevBalance;
+  targetUser.coinBalance = nextBalance;
+
+  if (actualDelta !== 0) {
+    store.transactions.unshift({
+      id: `tx_${crypto.randomUUID()}`,
+      userId: targetUser.id,
+      type: 'owner_adjustment',
+      amountCoins: actualDelta,
+      description:
+        reason ||
+        (actualDelta > 0
+          ? `Owner bonus: +${actualDelta} coins credited`
+          : `Owner adjustment: ${actualDelta} coins deducted`),
+      createdAt: new Date().toISOString(),
+      referenceId: `OWN_${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+    });
+  }
+
+  saveStore();
+  sendToUser(targetUser.id, {
+    type: 'wallet:updated',
+    coinBalance: targetUser.coinBalance,
+  });
+
+  res.json(buildOwnerOverview());
+});
+
+app.post('/api/owner/users/:id/reset-password', (req, res) => {
+  if (!verifyOwnerRequest(req)) {
+    res.status(401).json({ error: 'Owner authentication required.' });
+    return;
+  }
+  const userId = sanitizeText(req.params.id, 80);
+  const newPassword =
+    typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
+
+  if (newPassword.length < 6 || newPassword.length > 100) {
+    res.status(400).json({ error: 'New password must be between 6 and 100 characters.' });
+    return;
+  }
+
+  const targetUser = store.users.find((u) => u.id === userId);
+  if (!targetUser) {
+    res.status(404).json({ error: 'User account not found.' });
+    return;
+  }
+
+  const nextSalt = crypto.randomBytes(16).toString('hex');
+  targetUser.passwordSalt = nextSalt;
+  targetUser.passwordHash = hashPassword(newPassword, nextSalt);
+
+  const now = new Date().toISOString();
+  for (const r of store.passwordResetRequests) {
+    if (r.userId === targetUser.id && r.status === 'pending') {
+      r.status = 'completed';
+      r.resolvedAt = now;
+    }
+  }
+
+  saveStore();
+  res.json(buildOwnerOverview());
+});
+
+app.post('/api/owner/password-reset-requests/:id/dismiss', (req, res) => {
+  if (!verifyOwnerRequest(req)) {
+    res.status(401).json({ error: 'Owner authentication required.' });
+    return;
+  }
+  const reqId = sanitizeText(req.params.id, 80);
+  const resetReq = store.passwordResetRequests.find((r) => r.id === reqId);
+  if (!resetReq) {
+    res.status(404).json({ error: 'Password reset request not found.' });
+    return;
+  }
+  resetReq.status = 'dismissed';
+  resetReq.resolvedAt = new Date().toISOString();
+  saveStore();
   res.json(buildOwnerOverview());
 });
 
@@ -1717,10 +2902,22 @@ app.post('/api/owner/payment-requests/:id', (req, res) => {
     if (user) {
       const totalCoins = pr.coins + pr.bonusCoins;
       user.coinBalance += totalCoins;
+
+      if (pr.membershipTierId) {
+        const plan = store.membershipPlans.find((p) => p.id === pr.membershipTierId);
+        if (plan) {
+          user.membershipTier = plan.id;
+          user.membershipExpiresAt = new Date(
+            Date.now() + 30 * 24 * 60 * 60 * 1000
+          ).toISOString();
+          user.membershipDiscountPercent = plan.callDiscountPercent;
+        }
+      }
+
       const tx: WalletTransaction = {
         id: `tx_${crypto.randomUUID()}`,
         userId: user.id,
-        type: 'recharge',
+        type: pr.membershipTierId ? 'membership_bonus' : 'recharge',
         amountCoins: totalCoins,
         description: `${pr.packLabel} (${pr.coins} + ${pr.bonusCoins} bonus coins · ₹${pr.amountInr} UPI UTR: ${pr.utr})`,
         createdAt: new Date().toISOString(),
@@ -1734,7 +2931,7 @@ app.post('/api/owner/payment-requests/:id', (req, res) => {
     }
   }
 
-  saveStore();
+  saveStore(true);
   res.json(buildOwnerOverview());
 });
 
@@ -1916,8 +3113,38 @@ app.post('/api/owner/reports/:id/resolve', (req, res) => {
 // HTTP + WebSocket Server
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
+const wsAlive = new WeakMap<WebSocket, boolean>();
+
+wss.on('error', (err) => {
+  console.error('WebSocketServer error:', err);
+});
+
+const heartbeatInterval = setInterval(() => {
+  for (const client of wss.clients) {
+    if (wsAlive.get(client) === false) {
+      client.terminate();
+      continue;
+    }
+    wsAlive.set(client, false);
+    if (client.readyState === WebSocket.OPEN) {
+      client.ping();
+    }
+  }
+}, 25000);
+
+wss.on('close', () => {
+  clearInterval(heartbeatInterval);
+});
 
 wss.on('connection', (ws: WebSocket) => {
+  wsAlive.set(ws, true);
+  ws.on('pong', () => {
+    wsAlive.set(ws, true);
+  });
+  ws.on('error', (err) => {
+    console.error('WebSocket client error:', err);
+  });
+
   ws.on('message', (rawData) => {
     let msg: Record<string, unknown>;
     try {
@@ -1927,6 +3154,13 @@ wss.on('connection', (ws: WebSocket) => {
     }
 
     const type = typeof msg.type === 'string' ? msg.type : '';
+    if (type === 'ping') {
+      wsAlive.set(ws, true);
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'pong' }));
+      }
+      return;
+    }
 
     if (type === 'auth') {
       const token = typeof msg.token === 'string' ? msg.token : '';
@@ -1988,7 +3222,12 @@ wss.on('connection', (ws: WebSocket) => {
         ws.send(JSON.stringify({ type: 'call:error', error: `${host.displayName} is accepting audio calls only.` }));
         return;
       }
-      const ratePerMin = mode === 'video' ? host.videoRatePerMin : host.audioRatePerMin;
+      const baseRatePerMin = mode === 'video' ? host.videoRatePerMin : host.audioRatePerMin;
+      const mem = getActiveMembershipInfo(senderUser);
+      const ratePerMin =
+        mem.discountPercent > 0
+          ? Math.max(1, Math.round(baseRatePerMin * (1 - mem.discountPercent / 100)))
+          : baseRatePerMin;
       if (senderUser.coinBalance < ratePerMin) {
         ws.send(
           JSON.stringify({
@@ -2229,12 +3468,26 @@ wss.on('connection', (ws: WebSocket) => {
   });
 });
 
+app.use(
+  (
+    err: unknown,
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction
+  ) => {
+    console.error('Unhandled Express route error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Temporary server hiccup. Please try again.' });
+    }
+  }
+);
+
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -2246,10 +3499,28 @@ async function startServer() {
     });
   }
 
+  server.on('error', (err) => {
+    console.error('HTTP server error:', err);
+  });
+
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Milaap server listening on http://localhost:${PORT}`);
   });
 }
+
+process.on('SIGINT', () => {
+  flushStoreToDisk();
+  process.exit(0);
+});
+
+process.on('SIGTERM', () => {
+  flushStoreToDisk();
+  process.exit(0);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason);
+});
 
 startServer().catch((err) => {
   console.error('Failed to start server:', err);

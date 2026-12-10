@@ -2,15 +2,35 @@ export type CallMode = 'audio' | 'video';
 export type UserRole = 'viewer' | 'host';
 export type UserGender = 'female' | 'male';
 export type HostVerificationStatus = 'unverified' | 'verifying' | 'verified' | 'rejected';
+export type MembershipTierId = 'none' | 'silver' | 'gold' | 'diamond';
+
+export interface MembershipPlan {
+  id: Exclude<MembershipTierId, 'none'>;
+  name: string;
+  tagline: string;
+  priceInr: number;
+  monthlyBonusCoins: number;
+  callDiscountPercent: number;
+  posterUrl: string;
+  accentColor: string;
+  perks: string[];
+  badgeLabel: string;
+  isPopular?: boolean;
+}
 
 export interface PublicUser {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   gender: UserGender;
   role: UserRole;
   coinBalance: number;
   isHost: boolean;
+  isOwner?: boolean;
+  membershipTier?: MembershipTierId;
+  membershipExpiresAt?: string;
+  membershipDiscountPercent?: number;
   createdAt: string;
 }
 
@@ -83,6 +103,7 @@ export interface CoinPaymentRequest {
   amountInr: number;
   utr: string;
   note?: string;
+  membershipTierId?: Exclude<MembershipTierId, 'none'>;
   status: 'pending' | 'approved' | 'rejected';
   ownerRemark?: string;
   createdAt: string;
@@ -98,11 +119,58 @@ export interface WalletTransaction {
     | 'host_earning'
     | 'welcome_bonus'
     | 'callback_hold'
-    | 'payout_request';
+    | 'payout_request'
+    | 'task_reward'
+    | 'owner_adjustment'
+    | 'membership_bonus';
   amountCoins: number;
   description: string;
   createdAt: string;
   referenceId: string;
+}
+
+export type ViewerTaskActionType =
+  | 'daily_checkin'
+  | 'first_chat'
+  | 'save_favorite'
+  | 'join_telegram'
+  | 'custom';
+
+export interface ViewerTask {
+  id: string;
+  title: string;
+  description: string;
+  rewardCoins: number;
+  actionType: ViewerTaskActionType;
+  actionUrl?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface OwnerUserSummary {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  gender: UserGender;
+  role: UserRole;
+  coinBalance: number;
+  isOnline: boolean;
+  isOwner?: boolean;
+  membershipTier?: MembershipTierId;
+  tasksClaimedCount: number;
+  createdAt: string;
+}
+
+export interface PasswordResetRequest {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  note?: string;
+  status: 'pending' | 'completed' | 'dismissed';
+  createdAt: string;
+  resolvedAt?: string;
 }
 
 export interface PayoutRequest {
@@ -188,15 +256,30 @@ export interface OwnerOverview {
     totalViewers: number;
     totalHosts: number;
     onlineHosts: number;
+    onlineViewersCount: number;
+    onlineUsersCount: number;
+    activeLiveConnections: number;
+    appDownloadsCount: number;
+    totalAppVisits: number;
+    totalDirectMessages: number;
+    totalTasksClaimed: number;
     verifiedHosts: number;
     verifyingHosts: number;
     totalCalls: number;
     pendingPayoutsCount: number;
     pendingPayoutsInr: number;
     pendingPaymentRequestsCount: number;
+    pendingPasswordResetsCount: number;
+    activeMembersCount: number;
+    ownerBound: boolean;
+    ownerPhone?: string | null;
   };
   settings: PlatformSettings;
   coinPacks: CoinPack[];
+  membershipPlans: MembershipPlan[];
+  viewerTasks: ViewerTask[];
+  users: OwnerUserSummary[];
+  passwordResetRequests: PasswordResetRequest[];
   paymentRequests: CoinPaymentRequest[];
   payouts: PayoutRequest[];
   hosts: OwnerHostRecord[];

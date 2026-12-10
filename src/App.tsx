@@ -5,17 +5,15 @@ import { AuthModal } from './components/AuthModal';
 import { BottomTabBar } from './components/BottomTabBar';
 import { CallbackModal } from './components/CallbackModal';
 import { CallsHubView } from './components/CallsHubView';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { ChatHubView } from './components/ChatHubView';
 import { HeroSection } from './components/HeroSection';
 import { HostCard } from './components/HostCard';
 import { HostDetailModal } from './components/HostDetailModal';
 import { HostEarningsView } from './components/HostEarningsView';
 import { HostStudioView } from './components/HostStudioView';
-import {
-  LiveCallRoom,
-  LiveCallState,
-  WebRtcSignalEvent,
-} from './components/LiveCallRoom';
+import { LiveCallRoom, LiveCallState, WebRtcSignalEvent } from './components/LiveCallRoom';
+import { MembershipShowcase } from './components/MembershipShowcase';
 import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { ReportModal } from './components/ReportModal';
 import { SafetyView } from './components/SafetyView';
@@ -36,10 +34,12 @@ import {
   CoinPaymentRequest,
   DirectMessage,
   HostProfile,
+  MembershipPlan,
   OwnerHostRecord,
   PayoutRequest,
   PlatformSettings,
   PublicUser,
+  ViewerTask,
   WalletTransaction,
 } from './types';
 
@@ -57,6 +57,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('discover');
   const [hosts, setHosts] = useState<HostProfile[]>([]);
   const [coinPacks, setCoinPacks] = useState<CoinPack[]>([]);
+  const [membershipPlans, setMembershipPlans] = useState<MembershipPlan[]>([]);
+  const [membershipHeroPosterUrl, setMembershipHeroPosterUrl] = useState<string>('');
+  const [ownerSetupOpen, setOwnerSetupOpen] = useState<boolean>(false);
+  const [viewerTasks, setViewerTasks] = useState<ViewerTask[]>([]);
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [loadingBootstrap, setLoadingBootstrap] = useState(true);
 
@@ -70,6 +74,7 @@ export default function App() {
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
   const [paymentRequests, setPaymentRequests] = useState<CoinPaymentRequest[]>([]);
   const [directMessages, setDirectMessages] = useState<DirectMessage[]>([]);
+  const [claimedTaskIds, setClaimedTaskIds] = useState<string[]>([]);
   const [selectedChatPeerId, setSelectedChatPeerId] = useState<string | null>(null);
   const [unreadChatsCount, setUnreadChatsCount] = useState(0);
 
@@ -99,6 +104,7 @@ export default function App() {
   const [callbackTarget, setCallbackTarget] = useState<HostProfile | null>(null);
   const [reportTarget, setReportTarget] = useState<HostProfile | null>(null);
   const [supportModalOpen, setSupportModalOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Live WebSocket & Call state
@@ -144,40 +150,102 @@ export default function App() {
   }, [toastMessage]);
 
   const fetchBootstrap = useCallback(async () => {
-    try {
-      const res = await fetch('/api/bootstrap');
-      if (res.ok) {
-        const data = await res.json();
-        setHosts(data.hosts || []);
-        setCoinPacks(data.coinPacks || []);
-        if (data.settings) setSettings(data.settings);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const res = await fetch('/api/bootstrap');
+        if (res.ok) {
+          const data = await res.json();
+          setHosts(data.hosts || []);
+          setCoinPacks(data.coinPacks || []);
+          setMembershipPlans(data.membershipPlans || []);
+          if (typeof data.membershipHeroPosterUrl === 'string') {
+            setMembershipHeroPosterUrl(data.membershipHeroPosterUrl);
+          }
+          setOwnerSetupOpen(Boolean(data.ownerSetupOpen));
+          setViewerTasks(data.viewerTasks || []);
+          if (data.settings) setSettings(data.settings);
+          setLoadingBootstrap(false);
+          return;
+        }
+      } catch {
+        // retry once after short delay
       }
-    } finally {
-      setLoadingBootstrap(false);
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 700));
+      }
     }
+    setLoadingBootstrap(false);
   }, []);
 
   useEffect(() => {
     fetchBootstrap();
   }, [fetchBootstrap]);
 
-  const refreshMe = useCallback(async (token: string) => {
-    const res = await fetch('/api/me', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    setUser(data.user);
-    setMyHostProfile(data.myHostProfile);
-    setTransactions(data.transactions || []);
-    setCalls(data.calls || []);
-    setCallbacks(data.callbacks || []);
-    setPayouts(data.payouts || []);
-    setPaymentRequests(data.paymentRequests || []);
-    setDirectMessages(data.directMessages || []);
+  // Track real session visit and PWA app installation events
+  useEffect(() => {
+    try {
+      if (!window.sessionStorage.getItem('milaap_visit_counted')) {
+        window.sessionStorage.setItem('milaap_visit_counted', '1');
+        fetch('/api/analytics/visit', { method: 'POST' }).catch(() => {});
+      }
+    } catch {
+      // ignore sessionStorage restrictions
+    }
+
+    const handleAppInstalled = () => {
+      fetch('/api/analytics/install', { method: 'POST' }).catch(() => {});
+    };
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => window.removeEventListener('appinstalled', handleAppInstalled);
   }, []);
 
-  // Connect WebSocket when authenticated
+  const clearSessionState = useCallback(() => {
+    setAuthToken(null);
+    setUser(null);
+    setMyHostProfile(null);
+    setTransactions([]);
+    setCalls([]);
+    setCallbacks([]);
+    setPayouts([]);
+    setPaymentRequests([]);
+    setDirectMessages([]);
+    setClaimedTaskIds([]);
+    setSelectedChatPeerId(null);
+    setUnreadChatsCount(0);
+    setLiveCall(null);
+    setActiveTab('discover');
+  }, []);
+
+  const refreshMe = useCallback(
+    async (token: string) => {
+      try {
+        const res = await fetch('/api/me', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.status === 401) {
+          clearSessionState();
+          showToast('Your session expired. Please sign in again.');
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        setUser(data.user);
+        setMyHostProfile(data.myHostProfile);
+        setTransactions(data.transactions || []);
+        setCalls(data.calls || []);
+        setCallbacks(data.callbacks || []);
+        setPayouts(data.payouts || []);
+        setPaymentRequests(data.paymentRequests || []);
+        setDirectMessages(data.directMessages || []);
+        setClaimedTaskIds(data.claimedTaskIds || []);
+      } catch {
+        // transient network error; keep existing state
+      }
+    },
+    [clearSessionState, showToast]
+  );
+
+  // Resilient WebSocket connection with client heartbeat & automatic reconnect
   useEffect(() => {
     if (!authToken) {
       wsRef.current?.close();
@@ -186,13 +254,29 @@ export default function App() {
       return;
     }
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-    wsRef.current = ws;
+    let disposed = false;
+    let reconnectAttempt = 0;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
 
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'auth', token: authToken }));
-    };
+    const connect = () => {
+      if (disposed) return;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        reconnectAttempt = 0;
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'auth', token: authToken }));
+        }
+        if (pingTimer) clearInterval(pingTimer);
+        pingTimer = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'ping' }));
+          }
+        }, 20000);
+      };
 
     ws.onmessage = (event) => {
       let data: Record<string, unknown>;
@@ -203,6 +287,8 @@ export default function App() {
       }
 
       const type = data.type as string;
+
+      if (type === 'pong') return;
 
       if (type === 'auth:ok') {
         setWsConnected(true);
@@ -220,6 +306,7 @@ export default function App() {
       } else if (type === 'settings:updated') {
         if (data.settings) setSettings(data.settings as PlatformSettings);
         if (Array.isArray(data.coinPacks)) setCoinPacks(data.coinPacks as CoinPack[]);
+        if (Array.isArray(data.viewerTasks)) setViewerTasks(data.viewerTasks as ViewerTask[]);
       } else if (type === 'wallet:updated') {
         const bal = Number(data.coinBalance);
         setUser((prev) => (prev ? { ...prev, coinBalance: bal } : prev));
@@ -337,19 +424,52 @@ export default function App() {
       }
     };
 
-    ws.onclose = () => {
-      setWsConnected(false);
+      ws.onerror = () => {
+        // handled by onclose reconnect
+      };
+
+      ws.onclose = () => {
+        setWsConnected(false);
+        if (pingTimer) {
+          clearInterval(pingTimer);
+          pingTimer = null;
+        }
+        if (wsRef.current === ws) {
+          wsRef.current = null;
+        }
+        if (!disposed) {
+          reconnectAttempt += 1;
+          const delayMs = Math.min(1500 * reconnectAttempt, 6000);
+          reconnectTimer = setTimeout(connect, delayMs);
+        }
+      };
     };
 
+    connect();
+
     return () => {
-      ws.close();
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (pingTimer) clearInterval(pingTimer);
+      wsRef.current?.close();
+      wsRef.current = null;
     };
   }, [authToken, refreshMe, showToast]);
 
-  const handleAuthenticated = async (token: string, loggedUser: PublicUser) => {
+  const handleAuthenticated = async (
+    token: string,
+    loggedUser: PublicUser,
+    becameOwner?: boolean
+  ) => {
     setAuthToken(token);
     setUser(loggedUser);
     setAuthModalOpen(false);
+    if (becameOwner || loggedUser.isOwner) {
+      setOwnerSetupOpen(false);
+      showToast(
+        'Welcome! This account is now bound as the Platform Owner. Open Owner Console anytime from the footer.'
+      );
+    }
     if (loggedUser.gender === 'female' && loggedUser.role === 'host') {
       setActiveTab('desk');
     } else {
@@ -359,19 +479,7 @@ export default function App() {
   };
 
   const handleSignOut = () => {
-    setAuthToken(null);
-    setUser(null);
-    setMyHostProfile(null);
-    setTransactions([]);
-    setCalls([]);
-    setCallbacks([]);
-    setPayouts([]);
-    setPaymentRequests([]);
-    setDirectMessages([]);
-    setSelectedChatPeerId(null);
-    setUnreadChatsCount(0);
-    setLiveCall(null);
-    setActiveTab('discover');
+    clearSessionState();
   };
 
   const handleChatHost = (host: HostProfile) => {
@@ -443,6 +551,22 @@ export default function App() {
     );
   };
 
+  const handleClaimTask = async (taskId: string) => {
+    if (!authToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/claim`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to claim task reward.');
+    setUser(data.user);
+    setTransactions((prev) => [data.transaction, ...prev]);
+    setClaimedTaskIds(data.claimedTaskIds || []);
+  };
+
   const handleTopUp = async (packId: string) => {
     if (!authToken) {
       setAuthModalOpen(true);
@@ -482,6 +606,37 @@ export default function App() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to submit UPI payment.');
     setPaymentRequests((prev) => [data.paymentRequest, ...prev]);
+  };
+
+  const handleSubscribeMembership = async (payload: {
+    tierId: MembershipPlan['id'];
+    utr?: string;
+    note?: string;
+  }) => {
+    if (!authToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const res = await fetch('/api/membership/subscribe', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to process membership.');
+    if (data.pending && data.paymentRequest) {
+      setPaymentRequests((prev) => [data.paymentRequest, ...prev]);
+      showToast('VIP Membership payment submitted for Owner verification.');
+    } else if (data.user) {
+      setUser(data.user);
+      if (data.transaction) {
+        setTransactions((prev) => [data.transaction, ...prev]);
+      }
+      showToast(`${data.user.membershipTier?.toUpperCase()} VIP Membership is now active!`);
+    }
   };
 
   const handleSaveHostProfile = async (payload: {
@@ -619,6 +774,28 @@ export default function App() {
     }
   };
 
+  const handleChangePassword = async (payload: {
+    currentPassword: string;
+    newPassword: string;
+  }) => {
+    if (!authToken) {
+      throw new Error('Please sign in first.');
+    }
+    const res = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Unable to update password.');
+    }
+    showToast('Your account password has been reset successfully.');
+  };
+
   const handleToggleFavorite = (hostId: string) => {
     setFavoriteHostIds((prev) => {
       const next = prev.includes(hostId)
@@ -724,30 +901,27 @@ export default function App() {
         </AnimatePresence>
 
         <main className="flex-1">
-          <AnimatePresence mode="wait">
-            {ownerMode ? (
-              <motion.div
-                key="owner-mode"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              >
-                <OwnerDashboardView
-                  authToken={authToken}
-                  currentUser={user}
-                  onClose={() => setOwnerMode(false)}
-                  onHostsChanged={fetchBootstrap}
-                />
-              </motion.div>
-            ) : (
-              <motion.div
-                key={`${isHostAccount ? 'host' : 'viewer'}-${activeTab}`}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              >
+          {ownerMode ? (
+            <motion.div
+              key="owner-mode"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <OwnerDashboardView
+                authToken={authToken}
+                currentUser={user}
+                onClose={() => setOwnerMode(false)}
+                onHostsChanged={fetchBootstrap}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key={`${isHostAccount ? 'host' : 'viewer'}-${activeTab}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            >
                 {!isHostAccount && activeTab === 'discover' && (
                   <>
                     <HeroSection
@@ -956,6 +1130,15 @@ export default function App() {
                         </div>
                       )}
                     </section>
+
+                    <MembershipShowcase
+                      user={user}
+                      plans={membershipPlans}
+                      heroPosterUrl={membershipHeroPosterUrl}
+                      settings={settings}
+                      onOpenAuth={() => setAuthModalOpen(true)}
+                      onSubscribe={handleSubscribeMembership}
+                    />
                   </>
                 )}
 
@@ -976,14 +1159,23 @@ export default function App() {
                   <WalletView
                     user={user}
                     coinPacks={coinPacks}
+                    membershipPlans={membershipPlans}
+                    membershipHeroPosterUrl={membershipHeroPosterUrl}
+                    viewerTasks={viewerTasks}
+                    claimedTaskIds={claimedTaskIds}
                     settings={settings}
                     paymentRequests={paymentRequests}
                     transactions={transactions}
                     onOpenAuth={() => setAuthModalOpen(true)}
+                    onClaimTask={handleClaimTask}
                     onTopUp={handleTopUp}
                     onSubmitUpiPayment={handleSubmitUpiPayment}
+                    onSubscribeMembership={handleSubscribeMembership}
                     onSignOut={handleSignOut}
                     onOpenSupport={() => setSupportModalOpen(true)}
+                    onOpenChangePassword={() => setChangePasswordOpen(true)}
+                    onNavigateChats={() => setActiveTab('chats')}
+                    onNavigateDiscover={() => setActiveTab('discover')}
                   />
                 )}
 
@@ -1012,6 +1204,7 @@ export default function App() {
                     onRequestPayout={handleRequestPayout}
                     onSignOut={handleSignOut}
                     onOpenSupport={() => setSupportModalOpen(true)}
+                    onOpenChangePassword={() => setChangePasswordOpen(true)}
                   />
                 )}
 
@@ -1033,7 +1226,6 @@ export default function App() {
                 )}
               </motion.div>
             )}
-          </AnimatePresence>
         </main>
 
         <footer className="border-t border-white/10 bg-[#08080C]/80 pb-24">
@@ -1100,6 +1292,7 @@ export default function App() {
         <AnimatePresence>
           {authModalOpen && (
             <AuthModal
+              ownerSetupOpen={ownerSetupOpen}
               onClose={() => setAuthModalOpen(false)}
               onAuthenticated={handleAuthenticated}
             />
@@ -1154,6 +1347,16 @@ export default function App() {
             <TelegramSupportModal
               user={user}
               onClose={() => setSupportModalOpen(false)}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {changePasswordOpen && user && (
+            <ChangePasswordModal
+              userEmail={user.phone ? `+91 ${user.phone.slice(-10)}` : user.email}
+              onClose={() => setChangePasswordOpen(false)}
+              onSubmit={handleChangePassword}
             />
           )}
         </AnimatePresence>

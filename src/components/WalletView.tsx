@@ -6,8 +6,13 @@ import {
   Coins,
   Copy,
   CreditCard,
+  Crown,
   ExternalLink,
+  Gift,
+  Heart,
+  KeyRound,
   LogOut,
+  MessageCircle,
   Phone,
   Plus,
   QrCode,
@@ -20,10 +25,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   CoinPack,
   CoinPaymentRequest,
+  MembershipPlan,
   PlatformSettings,
   PublicUser,
+  ViewerTask,
   WalletTransaction,
 } from '../types';
+import { MembershipShowcase } from './MembershipShowcase';
 import {
   TELEGRAM_SUPPORT_HANDLE,
   TELEGRAM_SUPPORT_URL,
@@ -34,33 +42,57 @@ import { UpiQrCode } from './UpiQrCode';
 interface WalletViewProps {
   user: PublicUser | null;
   coinPacks: CoinPack[];
+  membershipPlans?: MembershipPlan[];
+  membershipHeroPosterUrl?: string;
+  viewerTasks: ViewerTask[];
+  claimedTaskIds: string[];
   settings: PlatformSettings | null;
   paymentRequests: CoinPaymentRequest[];
   transactions: WalletTransaction[];
   onOpenAuth: () => void;
+  onClaimTask: (taskId: string) => Promise<void>;
   onTopUp: (packId: string) => Promise<void>;
   onSubmitUpiPayment: (payload: {
     packId: string;
     utr: string;
     note: string;
   }) => Promise<void>;
+  onSubscribeMembership?: (payload: {
+    tierId: MembershipPlan['id'];
+    utr?: string;
+    note?: string;
+  }) => Promise<void>;
   onSignOut: () => void;
   onOpenSupport?: () => void;
+  onOpenChangePassword?: () => void;
+  onNavigateChats?: () => void;
+  onNavigateDiscover?: () => void;
 }
 
 export const WalletView: React.FC<WalletViewProps> = ({
   user,
   coinPacks,
+  membershipPlans = [],
+  membershipHeroPosterUrl = '',
+  viewerTasks,
+  claimedTaskIds,
   settings,
   paymentRequests,
   transactions,
   onOpenAuth,
+  onClaimTask,
   onTopUp,
   onSubmitUpiPayment,
+  onSubscribeMembership,
   onSignOut,
   onOpenSupport,
+  onOpenChangePassword,
+  onNavigateChats,
+  onNavigateDiscover,
 }) => {
   const [loadingPackId, setLoadingPackId] = useState<string | null>(null);
+  const [claimingTaskId, setClaimingTaskId] = useState<string | null>(null);
+  const [openedTaskLinks, setOpenedTaskLinks] = useState<Record<string, boolean>>({});
   const [selectedUpiPack, setSelectedUpiPack] = useState<CoinPack | null>(null);
   const [utrInput, setUtrInput] = useState('');
   const [payerNote, setPayerNote] = useState('');
@@ -150,6 +182,35 @@ export const WalletView: React.FC<WalletViewProps> = ({
     }
   };
 
+  const handleClaimTaskClick = async (task: ViewerTask) => {
+    if (!user) {
+      onOpenAuth();
+      return;
+    }
+    setNotice(null);
+    setError(null);
+    setClaimingTaskId(task.id);
+    try {
+      await onClaimTask(task.id);
+      setNotice(`+${task.rewardCoins} limited coins credited for "${task.title}"!`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to claim task reward.');
+    } finally {
+      setClaimingTaskId(null);
+    }
+  };
+
+  const renderTaskIcon = (actionType: ViewerTask['actionType']) => {
+    if (actionType === 'first_chat') return <MessageCircle className="h-4 w-4 text-[#FF2D55]" />;
+    if (actionType === 'save_favorite') return <Heart className="h-4 w-4 text-[#FF2D55]" />;
+    if (actionType === 'join_telegram') return <TelegramIcon className="h-5 w-5" />;
+    if (actionType === 'daily_checkin') return <Sparkles className="h-4 w-4 text-amber-400" />;
+    return <Gift className="h-4 w-4 text-emerald-400" />;
+  };
+
+  const claimedCount = viewerTasks.filter((t) => claimedTaskIds.includes(t.id)).length;
+  const totalTaskCoins = viewerTasks.reduce((sum, t) => sum + t.rewardCoins, 0);
+
   return (
     <section className="mx-auto max-w-[1280px] px-5 sm:px-6 py-8 sm:py-10">
       {/* Apple Wallet Metallic Balance Card */}
@@ -169,31 +230,56 @@ export const WalletView: React.FC<WalletViewProps> = ({
 
         <div className="relative z-10 flex flex-wrap items-start justify-between gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-white/75">
-              <CreditCard className="h-4 w-4 text-[#FF2D55]" />
-              <span>Milaap Coins Wallet</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold text-white/75">
+                <CreditCard className="h-4 w-4 text-[#FF2D55]" />
+                <span>Milaap Coins Wallet</span>
+              </div>
+              {user?.membershipTier && user.membershipTier !== 'none' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-200">
+                  <Crown className="h-3 w-3 text-amber-300" />
+                  <span>
+                    {user.membershipTier} VIP · {user.membershipDiscountPercent ?? 0}% Call Savings
+                  </span>
+                </span>
+              )}
             </div>
             <h1 className="mt-2 font-display text-4xl sm:text-5xl font-bold text-white tabular-nums tracking-[-0.03em]">
               {user ? `${user.coinBalance.toLocaleString()} Coins` : '0 Coins'}
             </h1>
             <p className="mt-2 text-sm text-white/75 max-w-xl">
               {user
-                ? `${user.name} · ${user.email}`
+                ? `${user.name} · ${user.phone ? `+91 ${user.phone.slice(-10)}` : user.email}${
+                    user.isOwner ? ' · Platform Owner' : ''
+                  }`
                 : 'Sign in to claim your 50 free welcome coins and top up anytime.'}
             </p>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
             {user ? (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={onSignOut}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md hover:bg-white/15 transition-colors"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Sign Out</span>
-              </motion.button>
+              <>
+                {onOpenChangePassword && (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    onClick={onOpenChangePassword}
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md hover:bg-white/15 transition-colors"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    <span>Reset Password</span>
+                  </motion.button>
+                )}
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={onSignOut}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md hover:bg-white/15 transition-colors"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Sign Out</span>
+                </motion.button>
+              </>
             ) : (
               <motion.button
                 type="button"
@@ -399,6 +485,131 @@ export const WalletView: React.FC<WalletViewProps> = ({
         )}
       </AnimatePresence>
 
+      {/* Limited Free Coin Tasks for Viewers */}
+      {viewerTasks.length > 0 && (
+        <div className="mt-9">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 mb-1">
+                <Gift className="h-3.5 w-3.5" />
+                <span>Limited Welcome Rewards · Earn Free Coins</span>
+              </div>
+              <h2 className="font-display text-2xl font-bold text-[#F5F5F7]">
+                Starter Viewer Tasks
+              </h2>
+              <p className="mt-0.5 text-xs text-[#9A9AA4]">
+                Complete quick tasks once to unlock up to {totalTaskCoins} limited starter coins.
+              </p>
+            </div>
+            <span className="text-xs font-mono font-semibold text-[#E5E5EA] tabular-nums">
+              {user ? `${claimedCount} / ${viewerTasks.length} Claimed` : `${viewerTasks.length} Tasks Available`}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {viewerTasks.map((task, idx) => {
+              const isClaimed = Boolean(user && claimedTaskIds.includes(task.id));
+              const isClaiming = claimingTaskId === task.id;
+              const hasLink = Boolean(task.actionUrl);
+              const linkOpened = Boolean(openedTaskLinks[task.id]);
+
+              return (
+                <motion.div
+                  key={task.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(idx * 0.04, 0.2), duration: 0.2 }}
+                  whileHover={isClaimed ? undefined : { y: -2 }}
+                  className={`ios-glass ios-glass-interactive flex flex-col justify-between gap-4 rounded-[22px] p-5 ${
+                    isClaimed ? 'opacity-75' : ''
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/[0.06] border border-white/10">
+                        {renderTaskIcon(task.actionType)}
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-semibold text-[#F5F5F7]">{task.title}</h3>
+                        <p className="mt-0.5 text-xs text-[#9A9AA4] leading-relaxed">
+                          {task.description}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs font-bold text-emerald-400 tabular-nums whitespace-nowrap">
+                      +{task.rewardCoins} Coins
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/[0.08] pt-3">
+                    {!isClaimed && task.actionType === 'first_chat' && onNavigateChats && (
+                      <button
+                        type="button"
+                        onClick={onNavigateChats}
+                        className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-[#E5E5EA] hover:bg-white/10 transition-colors"
+                      >
+                        Go to Chats
+                      </button>
+                    )}
+
+                    {!isClaimed && task.actionType === 'save_favorite' && onNavigateDiscover && (
+                      <button
+                        type="button"
+                        onClick={onNavigateDiscover}
+                        className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-[#E5E5EA] hover:bg-white/10 transition-colors"
+                      >
+                        Browse Creators
+                      </button>
+                    )}
+
+                    {!isClaimed && hasLink && task.actionUrl && (
+                      <a
+                        href={task.actionUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setOpenedTaskLinks((prev) => ({ ...prev, [task.id]: true }))
+                        }
+                        className="inline-flex items-center gap-1 rounded-xl border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 transition-colors"
+                      >
+                        <span>{linkOpened ? 'Opened Link' : 'Open Link'}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+
+                    {isClaimed ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                        <Check className="h-3.5 w-3.5" />
+                        <span>Claimed</span>
+                      </span>
+                    ) : (
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.94 }}
+                        disabled={isClaiming || (hasLink && !linkOpened)}
+                        onClick={() => handleClaimTaskClick(task)}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#FF2D55] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#E11D48] disabled:opacity-50 transition-colors whitespace-nowrap"
+                      >
+                        <Coins className="h-3.5 w-3.5" />
+                        <span>
+                          {!user
+                            ? 'Sign In to Claim'
+                            : isClaiming
+                              ? 'Claiming...'
+                              : hasLink && !linkOpened
+                                ? 'Open Link First'
+                                : `Claim +${task.rewardCoins} Coins`}
+                        </span>
+                      </motion.button>
+                    )}
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Coin Packs */}
       <div className="mt-9">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-5">
@@ -482,6 +693,20 @@ export const WalletView: React.FC<WalletViewProps> = ({
           })}
         </div>
       </div>
+
+      {/* VIP Membership Plans Inside Wallet */}
+      {membershipPlans.length > 0 && onSubscribeMembership && (
+        <div className="mt-10 -mx-5 sm:-mx-6">
+          <MembershipShowcase
+            user={user}
+            plans={membershipPlans}
+            heroPosterUrl={membershipHeroPosterUrl}
+            settings={settings}
+            onOpenAuth={onOpenAuth}
+            onSubscribe={onSubscribeMembership}
+          />
+        </div>
+      )}
 
       {/* UPI Submissions */}
       {user && paymentRequests.length > 0 && (
