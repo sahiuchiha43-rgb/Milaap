@@ -32,7 +32,7 @@ export const CallbacksView: React.FC<CallbacksViewProps> = ({
       </div>
 
       {!user ? (
-        <div className="mt-8 rounded-xl border border-white/10 bg-[#16141B] p-8 text-center">
+        <div className="mt-8 rounded-[22px] ios-glass p-8 text-center">
           <p className="text-sm text-[#A8A29E] mb-4">
             Sign in to view and manage callback requests.
           </p>
@@ -45,7 +45,7 @@ export const CallbacksView: React.FC<CallbacksViewProps> = ({
           </button>
         </div>
       ) : callbacks.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-white/10 bg-[#16141B] p-10 text-center">
+        <div className="mt-8 rounded-[22px] ios-glass p-10 text-center">
           <Calendar className="mx-auto h-7 w-7 text-[#A8A29E] mb-3" />
           <p className="text-sm text-[#A8A29E]">
             {portal === 'host'
@@ -58,7 +58,7 @@ export const CallbacksView: React.FC<CallbacksViewProps> = ({
           {callbacks.map((cb) => (
             <div
               key={cb.id}
-              className="rounded-xl border border-white/10 bg-[#16141B] p-5"
+              className="rounded-[22px] ios-glass p-5"
             >
               <div className="flex items-center justify-between text-xs mb-2">
                 <span className="font-semibold text-[#F4F1EC]">

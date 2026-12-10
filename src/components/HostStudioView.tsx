@@ -529,7 +529,7 @@ export const HostStudioView: React.FC<HostStudioViewProps> = ({
           {myHostProfile && (
             <form
               onSubmit={handleVerificationSubmit}
-              className="rounded-xl border border-white/10 bg-[#16141B] p-6 space-y-4"
+              className="rounded-[22px] ios-glass p-6 space-y-4"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#E11D48]">
@@ -632,7 +632,7 @@ export const HostStudioView: React.FC<HostStudioViewProps> = ({
         </div>
 
         <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-xl border border-white/10 bg-[#16141B] p-5">
+          <div className="rounded-[22px] ios-glass p-5">
             <h3 className="font-display text-lg font-semibold text-[#F4F1EC]">
               Camera & Mic Hardware Check
             </h3>
@@ -684,7 +684,7 @@ export const HostStudioView: React.FC<HostStudioViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-[#16141B] p-5">
+          <div className="rounded-[22px] ios-glass p-5">
             <h3 className="font-display text-lg font-semibold text-[#F4F1EC]">
               Recent Callback Requests ({callbacks.length})
             </h3>

@@ -57,9 +57,9 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   return (
     <nav
       aria-label="Bottom Navigation"
-      className="fixed bottom-0 inset-x-0 z-40 border-t border-white/[0.1] bg-[#121218]/85 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] pb-[env(safe-area-inset-bottom)]"
+      className="pointer-events-none fixed bottom-2 inset-x-0 z-40 px-3 pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="mx-auto grid h-[60px] max-w-[720px] grid-cols-5 items-center px-2">
+      <div className="pointer-events-auto ios-glass mx-auto grid h-[58px] max-w-[540px] grid-cols-5 items-center rounded-[24px] px-1.5 shadow-[0_18px_42px_-12px_rgba(0,0,0,0.65)]">
         {items.map((item) => {
           const Icon = item.icon;
           const ActiveIcon = item.activeIcon;
@@ -68,16 +68,17 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
             <motion.button
               key={item.id}
               type="button"
+              whileHover={{ scale: 1.04 }}
               whileTap={{ scale: 0.88 }}
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className="relative flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55]"
+              className="relative flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55]"
             >
               {isActive && (
                 <motion.span
                   layoutId="ios-bottom-tab-indicator"
-                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                  className="absolute inset-x-1.5 inset-y-1 rounded-2xl bg-[#FF2D55]/18 border border-[#FF2D55]/30 shadow-[0_0_20px_-6px_rgba(255,45,85,0.55)]"
+                  transition={{ type: 'spring', stiffness: 480, damping: 32 }}
+                  className="absolute inset-x-1 inset-y-1 rounded-[18px] bg-gradient-to-b from-[#FF2D55]/26 to-[#FF2D55]/12 border border-[#FF2D55]/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_0_22px_-6px_rgba(255,45,85,0.65)]"
                 />
               )}
 

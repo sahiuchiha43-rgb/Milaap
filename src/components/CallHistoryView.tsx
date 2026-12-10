@@ -31,7 +31,7 @@ export const CallHistoryView: React.FC<CallHistoryViewProps> = ({
       </div>
 
       {!user ? (
-        <div className="mt-8 rounded-xl border border-white/10 bg-[#16141B] p-8 text-center">
+        <div className="mt-8 rounded-[22px] ios-glass p-8 text-center">
           <p className="text-sm text-[#A8A29E] mb-4">
             Sign in to view your completed audio and video call receipts.
           </p>
@@ -44,11 +44,11 @@ export const CallHistoryView: React.FC<CallHistoryViewProps> = ({
           </button>
         </div>
       ) : calls.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-white/10 bg-[#16141B] p-10 text-center text-sm text-[#A8A29E]">
+        <div className="mt-8 rounded-[22px] ios-glass p-10 text-center text-sm text-[#A8A29E]">
           You haven't placed or hosted any calls yet. Browse online creators on the Discover tab or go online in Host Studio.
         </div>
       ) : (
-        <div className="mt-8 overflow-x-auto rounded-xl border border-white/10 bg-[#16141B]">
+        <div className="mt-8 overflow-x-auto rounded-[22px] ios-glass">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/10 text-[#A8A29E]">
               <tr>

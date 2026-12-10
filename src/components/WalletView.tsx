@@ -158,8 +158,12 @@ export const WalletView: React.FC<WalletViewProps> = ({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-        className="relative overflow-hidden rounded-[28px] border border-white/15 bg-gradient-to-br from-[#191528] via-[#13121C] to-[#27111F] p-6 sm:p-8 shadow-2xl"
+        className="relative overflow-hidden rounded-[28px] border border-white/20 bg-gradient-to-br from-[#191528] via-[#13121C] to-[#27111F] p-6 sm:p-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_26px_55px_-22px_rgba(0,0,0,0.85)]"
       >
+        <div
+          aria-hidden="true"
+          className="ios-liquid-sheen pointer-events-none absolute inset-y-0 left-0 w-36 bg-gradient-to-r from-transparent via-white/12 to-transparent"
+        />
         <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#FF2D55]/25 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-20 left-10 h-56 w-56 rounded-full bg-[#7C3AED]/20 blur-3xl" />
 
@@ -422,8 +426,8 @@ export const WalletView: React.FC<WalletViewProps> = ({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(idx * 0.04, 0.2), duration: 0.22 }}
-                whileHover={{ y: -3 }}
-                className={`ios-glass flex flex-col justify-between rounded-[24px] p-5 ${
+                whileHover={{ y: -4, scale: 1.015 }}
+                className={`ios-glass ios-glass-interactive flex flex-col justify-between rounded-[24px] p-5 ${
                   isBestValue ? 'ring-1 ring-[#FF2D55]/45' : ''
                 }`}
               >

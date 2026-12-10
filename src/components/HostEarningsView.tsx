@@ -158,7 +158,7 @@ export const HostEarningsView: React.FC<HostEarningsViewProps> = ({
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-5 rounded-xl border border-white/10 bg-[#16141B] p-6 space-y-4"
+          className="lg:col-span-5 rounded-[22px] ios-glass p-6 space-y-4"
         >
           <h2 className="font-display text-xl font-semibold text-[#F4F1EC]">
             Request UPI / Bank Payout
@@ -250,11 +250,11 @@ export const HostEarningsView: React.FC<HostEarningsViewProps> = ({
               Payout Requests
             </h2>
             {payouts.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-[#16141B] p-6 text-xs text-[#A8A29E]">
+              <div className="rounded-[22px] ios-glass p-6 text-xs text-[#A8A29E]">
                 No withdrawal requests submitted yet. Once you earn {minPayoutCoins}+ coins from calls, submit a request on the left.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#16141B]">
+              <div className="overflow-x-auto rounded-[22px] ios-glass">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-white/10 text-[#A8A29E]">
                     <tr>
@@ -294,11 +294,11 @@ export const HostEarningsView: React.FC<HostEarningsViewProps> = ({
               Recent Earnings Ledger
             </h2>
             {transactions.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-[#16141B] p-6 text-xs text-[#A8A29E]">
+              <div className="rounded-[22px] ios-glass p-6 text-xs text-[#A8A29E]">
                 Earnings from completed audio and video calls will appear here.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#16141B]">
+              <div className="overflow-x-auto rounded-[22px] ios-glass">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-white/10 text-[#A8A29E]">
                     <tr>

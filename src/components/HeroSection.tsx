@@ -99,20 +99,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <div className="flex flex-wrap items-center gap-3.5">
             <motion.button
               type="button"
-              whileHover={{ scale: 1.02 }}
+              whileHover={{ scale: 1.03, y: -1 }}
               whileTap={{ scale: 0.95 }}
               onClick={onInstantMatch}
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#FF2D55] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#FF2D55]/30 transition-colors hover:bg-[#E11D48] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="relative overflow-hidden inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#FF2D55] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#FF2D55]/30 transition-colors hover:bg-[#E11D48] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              <Zap className="h-4 w-4" />
-              <span>{onlineCount > 0 ? 'Instant Live Match' : 'Explore Creators'}</span>
+              <span
+                aria-hidden="true"
+                className="ios-liquid-sheen pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-white/35 to-transparent"
+              />
+              <Zap className="relative z-10 h-4 w-4" />
+              <span className="relative z-10">{onlineCount > 0 ? 'Instant Live Match' : 'Explore Creators'}</span>
             </motion.button>
 
             <motion.button
               type="button"
+              whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.95 }}
               onClick={isSignedIn ? onOpenChats : onSignInClick}
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
+              className="ios-glass inline-flex min-h-[46px] items-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
             >
               <MessageCircle className="h-4 w-4 text-[#FF2D55]" />
               <span>{isSignedIn ? 'Open Chats' : 'Join Free'}</span>
@@ -129,7 +134,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         >
           <div
             data-keep-dark="true"
-            className="relative h-72 sm:h-96 lg:h-full min-h-[320px] w-full overflow-hidden rounded-[26px] border border-white/15 bg-[#16161D] shadow-2xl"
+            className="relative h-72 sm:h-96 lg:h-full min-h-[320px] w-full overflow-hidden rounded-[28px] border border-white/20 bg-[#16161D] shadow-2xl"
           >
             <img
               src="/src/assets/images/hero_social_video_call_1796816489123.jpg"
@@ -138,14 +143,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               className="h-full w-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[28px] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]"
+            />
 
             {/* Floating Social Chat Preview Bubbles */}
             <div className="absolute bottom-4 left-4 right-4 space-y-2.5">
               <motion.div
                 initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.14, duration: 0.25 }}
-                className="max-w-[85%] rounded-2xl rounded-bl-md border border-white/15 bg-black/55 px-3.5 py-2 backdrop-blur-xl"
+                animate={{ opacity: 1, x: 0, y: [0, -3, 0] }}
+                transition={{
+                  opacity: { delay: 0.14, duration: 0.25 },
+                  x: { delay: 0.14, duration: 0.25 },
+                  y: { delay: 0.4, duration: 4.5, repeat: Infinity, ease: 'easeInOut' },
+                }}
+                className="max-w-[85%] rounded-2xl rounded-bl-md border border-white/25 bg-black/45 px-3.5 py-2.5 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
               >
                 <p className="text-[11px] font-semibold text-[#FF2D55]">Ananya Sharma · Mumbai</p>
                 <p className="text-xs text-white/95">
@@ -153,7 +166,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </p>
               </motion.div>
 
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-black/50 px-3.5 py-2.5 backdrop-blur-xl">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/20 bg-black/45 px-3.5 py-2.5 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90">
                   <Sparkles className="h-3.5 w-3.5 text-[#FF2D55]" />
                   <span>{hosts.length} Verified Creators · Chat, Audio & Video</span>

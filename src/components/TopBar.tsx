@@ -110,15 +110,17 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 h-[54px] border-b border-white/[0.08] bg-[#0B0B10]/75 backdrop-blur-2xl transition-colors duration-200">
+    <header className="sticky top-0 z-30 h-[54px] border-b border-white/[0.12] bg-[#0B0B10]/65 backdrop-blur-2xl backdrop-saturate-180 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors duration-200">
       <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-6">
-        <button
+        <motion.button
           type="button"
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.95 }}
           onClick={() => onSelectTab(isHostAccount ? 'desk' : 'discover')}
           className="font-display text-[22px] font-bold tracking-[-0.03em] text-[#F5F5F7] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55] rounded"
         >
           Milaap
-        </button>
+        </motion.button>
 
         <div className="flex items-center gap-2 shrink-0">
           <motion.button

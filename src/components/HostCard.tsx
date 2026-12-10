@@ -51,8 +51,8 @@ export const HostCard: React.FC<HostCardProps> = ({
         delay: Math.min(index * 0.04, 0.2),
         ease: [0.16, 1, 0.3, 1],
       }}
-      whileHover={{ y: -3 }}
-      className="ios-glass group flex flex-col overflow-hidden rounded-[24px]"
+      whileHover={{ y: -5, scale: 1.012 }}
+      className="ios-glass ios-glass-interactive group flex flex-col overflow-hidden rounded-[26px]"
     >
       <div
         role="button"

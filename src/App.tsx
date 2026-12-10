@@ -667,7 +667,17 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col text-[#F5F5F7]">
+      <div className="relative min-h-screen flex flex-col text-[#F5F5F7] overflow-x-hidden">
+        {/* Dynamic Ambient Liquid Aura Layer for iOS Glass Refraction */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+        >
+          <div className="ios-ambient-orb-a absolute -top-28 -left-24 h-[360px] w-[360px] rounded-full bg-[#FF2D55]/14 blur-[110px]" />
+          <div className="ios-ambient-orb-b absolute top-[28%] -right-24 h-[340px] w-[340px] rounded-full bg-[#7C3AED]/14 blur-[115px]" />
+          <div className="ios-ambient-orb-a absolute bottom-0 left-[22%] h-[280px] w-[280px] rounded-full bg-[#0EA5E9]/10 blur-[110px]" />
+        </div>
+
         <TopBar
           isHostAccount={isHostAccount}
           onSelectTab={(tab) => {
@@ -755,7 +765,12 @@ export default function App() {
 
                     <section ref={directoryRef} className="mx-auto max-w-[1280px] px-5 sm:px-6 pb-12">
                       {/* Visitor Welcome & Platform Perks Strip */}
-                      <div className="ios-glass mb-8 grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-[22px] p-4 sm:p-5">
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                        className="ios-glass ios-glass-interactive mb-8 grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-[24px] p-4 sm:p-5"
+                      >
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FF2D55]/15 text-[#FF2D55]">
                             <Coins className="h-5 w-5" />
@@ -785,7 +800,7 @@ export default function App() {
                             <p className="text-[11px] text-[#9A9AA4]">Text free, pay only for live minutes</p>
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
 
                       <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
                         <div>
