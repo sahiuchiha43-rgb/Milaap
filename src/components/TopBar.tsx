@@ -4,7 +4,15 @@ import { AnimatePresence, motion } from 'motion/react';
 import { HostProfile, PublicUser } from '../types';
 import { TelegramIcon } from './TelegramSupportModal';
 
-export type ViewerTab = 'discover' | 'chats' | 'wallet' | 'calls' | 'safety';
+export type ViewerTab =
+  | 'discover'
+  | 'live'
+  | 'verified'
+  | 'membership'
+  | 'chats'
+  | 'wallet'
+  | 'calls'
+  | 'safety';
 export type HostTab = 'desk' | 'chats' | 'earnings' | 'calls' | 'safety';
 export type ActiveTab = ViewerTab | HostTab;
 
@@ -110,7 +118,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 h-[56px] border-b border-white/[0.15] bg-[#0B0B14]/60 backdrop-blur-3xl backdrop-saturate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_10px_30px_-18px_rgba(0,0,0,0.75)] transition-colors duration-200">
+    <header className="sticky top-0 z-30 h-[56px] border-b border-white/[0.15] bg-[#0B0B10]/60 backdrop-blur-3xl backdrop-saturate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_10px_30px_-18px_rgba(0,0,0,0.75)] transition-colors duration-200">
       <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-6">
         <motion.button
           type="button"

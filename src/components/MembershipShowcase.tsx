@@ -113,7 +113,7 @@ export const MembershipShowcase: React.FC<MembershipShowcaseProps> = ({
   };
 
   return (
-    <section className="mx-auto max-w-[1280px] px-5 sm:px-6 pb-14">
+    <section className="mx-auto max-w-[1280px] px-5 sm:px-6 pt-5 pb-14">
       {/* Luxury Membership Hero Campaign Poster */}
       <motion.div
         data-keep-dark="true"

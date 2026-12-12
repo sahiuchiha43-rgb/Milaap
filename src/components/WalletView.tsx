@@ -31,7 +31,6 @@ import {
   ViewerTask,
   WalletTransaction,
 } from '../types';
-import { MembershipShowcase } from './MembershipShowcase';
 import {
   TELEGRAM_SUPPORT_HANDLE,
   TELEGRAM_SUPPORT_URL,
@@ -67,6 +66,7 @@ interface WalletViewProps {
   onOpenChangePassword?: () => void;
   onNavigateChats?: () => void;
   onNavigateDiscover?: () => void;
+  onNavigateMembership?: () => void;
 }
 
 export const WalletView: React.FC<WalletViewProps> = ({
@@ -89,6 +89,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
   onOpenChangePassword,
   onNavigateChats,
   onNavigateDiscover,
+  onNavigateMembership,
 }) => {
   const [loadingPackId, setLoadingPackId] = useState<string | null>(null);
   const [claimingTaskId, setClaimingTaskId] = useState<string | null>(null);
@@ -694,17 +695,32 @@ export const WalletView: React.FC<WalletViewProps> = ({
         </div>
       </div>
 
-      {/* VIP Membership Plans Inside Wallet */}
-      {membershipPlans.length > 0 && onSubscribeMembership && (
-        <div className="mt-10 -mx-5 sm:-mx-6">
-          <MembershipShowcase
-            user={user}
-            plans={membershipPlans}
-            heroPosterUrl={membershipHeroPosterUrl}
-            settings={settings}
-            onOpenAuth={onOpenAuth}
-            onSubscribe={onSubscribeMembership}
-          />
+      {/* Dedicated VIP Membership Shortcut Card */}
+      {membershipPlans.length > 0 && onNavigateMembership && (
+        <div className="mt-9 ios-glass ios-glass-interactive flex flex-wrap items-center justify-between gap-4 rounded-[24px] p-5 sm:p-6">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
+              <Crown className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#F5F5F7]">
+                Milaap Privé VIP Membership
+              </h2>
+              <p className="text-xs text-[#9A9AA4]">
+                Save up to 30% on live calls &amp; get monthly coin drops in the dedicated Membership section.
+              </p>
+            </div>
+          </div>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            onClick={onNavigateMembership}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#FF2D55] to-amber-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-[#FF2D55]/25 hover:opacity-95 whitespace-nowrap"
+          >
+            <Crown className="h-3.5 w-3.5" />
+            <span>Open VIP Membership</span>
+          </motion.button>
         </div>
       )}
 

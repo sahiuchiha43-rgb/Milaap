@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Coins, Heart, MessageCircle, Radio, Search, Users, Video } from 'lucide-react';
+import { ArrowRight, Coins, Crown, MessageCircle, Radio } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AuthModal } from './components/AuthModal';
 import { BottomTabBar } from './components/BottomTabBar';
@@ -8,15 +8,16 @@ import { CallsHubView } from './components/CallsHubView';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { ChatHubView } from './components/ChatHubView';
 import { HeroSection } from './components/HeroSection';
-import { HostCard } from './components/HostCard';
 import { HostDetailModal } from './components/HostDetailModal';
 import { HostEarningsView } from './components/HostEarningsView';
 import { HostStudioView } from './components/HostStudioView';
 import { LiveCallRoom, LiveCallState, WebRtcSignalEvent } from './components/LiveCallRoom';
+import { LiveSectionView } from './components/LiveSectionView';
 import { MembershipShowcase } from './components/MembershipShowcase';
 import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { ReportModal } from './components/ReportModal';
 import { SafetyView } from './components/SafetyView';
+import { SectionSwitcherBar } from './components/SectionSwitcherBar';
 import {
   TELEGRAM_SUPPORT_HANDLE,
   TELEGRAM_SUPPORT_URL,
@@ -24,6 +25,7 @@ import {
 } from './components/TelegramSupportModal';
 import { ActiveTab, TopBar } from './components/TopBar';
 import { VerifiedBadge } from './components/VerifiedBadge';
+import { VerifiedGirlsView } from './components/VerifiedGirlsView';
 import { WalletView } from './components/WalletView';
 import {
   CallbackRequest,
@@ -78,11 +80,7 @@ export default function App() {
   const [selectedChatPeerId, setSelectedChatPeerId] = useState<string | null>(null);
   const [unreadChatsCount, setUnreadChatsCount] = useState(0);
 
-  // Discovery filters & favorites
-  const [availabilityFilter, setAvailabilityFilter] = useState<'all' | 'online' | 'video' | 'saved'>('all');
-  const [languageFilter, setLanguageFilter] = useState<string>('All');
-  const [topicFilter, setTopicFilter] = useState<string>('All');
-  const [searchQuery, setSearchQuery] = useState('');
+  // Favorites (persisted locally for Saved filter in Verified Girls)
   const [favoriteHostIds, setFavoriteHostIds] = useState<string[]>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -115,7 +113,6 @@ export default function App() {
   const userRef = useRef<PublicUser | null>(null);
   const activeTabRef = useRef<ActiveTab>('discover');
   const signalHandlerRef = useRef<((ev: WebRtcSignalEvent) => void) | null>(null);
-  const directoryRef = useRef<HTMLElement | null>(null);
 
   const isHostAccount = Boolean(user && user.gender === 'female' && user.role === 'host');
 
@@ -519,7 +516,9 @@ export default function App() {
       (h) => h.isOnline && !h.isBusy && (!user || h.ownerUserId !== user.id)
     );
     if (!liveCandidate) {
-      directoryRef.current?.scrollIntoView({ behavior: 'smooth' });
+      setOwnerMode(false);
+      setActiveTab('verified');
+      showToast('No creator is free right now — showing Verified Girls directory.');
       return;
     }
     setSelectedHost(liveCandidate);
@@ -810,37 +809,19 @@ export default function App() {
     });
   };
 
-  const availableLanguages = useMemo(() => {
-    const langs = new Set<string>(['All']);
-    hosts.forEach((h) => h.languages.forEach((l) => langs.add(l)));
-    return Array.from(langs);
-  }, [hosts]);
-
-  const availableTopics = useMemo(() => {
-    const topics = new Set<string>(['All']);
-    hosts.forEach((h) => h.topics.forEach((t) => topics.add(t)));
-    return Array.from(topics).slice(0, 8);
-  }, [hosts]);
-
-  const filteredHosts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return hosts
-      .filter((h) => {
-        if (availabilityFilter === 'online' && !h.isOnline) return false;
-        if (availabilityFilter === 'video' && !h.supportsVideo) return false;
-        if (availabilityFilter === 'saved' && !favoriteHostIds.includes(h.id)) return false;
-        if (languageFilter !== 'All' && !h.languages.includes(languageFilter)) return false;
-        if (topicFilter !== 'All' && !h.topics.includes(topicFilter)) return false;
-        if (q) {
-          const haystack = `${h.displayName} ${h.city} ${h.headline} ${h.topics.join(' ')} ${h.languages.join(' ')}`.toLowerCase();
-          if (!haystack.includes(q)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => Number(b.isOnline) - Number(a.isOnline));
-  }, [hosts, availabilityFilter, languageFilter, topicFilter, searchQuery, favoriteHostIds]);
-
   const onlineCount = useMemo(() => hosts.filter((h) => h.isOnline).length, [hosts]);
+  const verifiedCount = useMemo(
+    () => hosts.filter((h) => h.verificationStatus === 'verified').length,
+    [hosts]
+  );
+
+  const isViewerExploreSection =
+    !ownerMode &&
+    !isHostAccount &&
+    (activeTab === 'discover' ||
+      activeTab === 'live' ||
+      activeTab === 'verified' ||
+      activeTab === 'membership');
 
   return (
     <MotionConfig reducedMotion="user">
@@ -901,6 +882,19 @@ export default function App() {
         </AnimatePresence>
 
         <main className="flex-1">
+          {isViewerExploreSection && (
+            <SectionSwitcherBar
+              activeTab={activeTab}
+              onlineCount={onlineCount}
+              verifiedCount={verifiedCount}
+              plansCount={membershipPlans.length}
+              onSelectSection={(tab) => {
+                setOwnerMode(false);
+                setActiveTab(tab);
+              }}
+            />
+          )}
+
           {ownerMode ? (
             <motion.div
               key="owner-mode"
@@ -931,7 +925,7 @@ export default function App() {
                       onSelectStoryHost={setSelectedHost}
                       onChatHost={handleChatHost}
                       onCallHost={handleStartCall}
-                      onInstantMatch={handleInstantMatch}
+                      onInstantMatch={() => setActiveTab('live')}
                       onOpenChats={() => {
                         setOwnerMode(false);
                         setActiveTab('chats');
@@ -939,17 +933,84 @@ export default function App() {
                       onSignInClick={() => setAuthModalOpen(true)}
                     />
 
-                    <section ref={directoryRef} className="mx-auto max-w-[1280px] px-5 sm:px-6 pb-12">
+                    {/* Dedicated Sections Hub (Zero Long Scroll) */}
+                    <section className="mx-auto max-w-[1280px] px-5 sm:px-6 pb-10 space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <motion.button
+                          type="button"
+                          whileHover={{ y: -3, scale: 1.01 }}
+                          whileTap={{ scale: 0.97 }}
+                          onClick={() => setActiveTab('live')}
+                          className="ios-glass ios-glass-interactive group flex items-center justify-between gap-4 rounded-[24px] p-5 text-left"
+                        >
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+                              <Radio className="h-6 w-6 animate-pulse" />
+                            </div>
+                            <div>
+                              <p className="font-display text-base font-semibold text-[#F5F5F7]">
+                                LIVE Now ({onlineCount})
+                              </p>
+                              <p className="text-xs text-[#9A9AA4]">
+                                Instant 1-on-1 Audio &amp; HD Video
+                              </p>
+                            </div>
+                          </div>
+                          <ArrowRight className="h-4 w-4 text-[#9A9AA4] transition-transform group-hover:translate-x-1 group-hover:text-white" />
+                        </motion.button>
+
+                        <motion.button
+                          type="button"
+                          whileHover={{ y: -3, scale: 1.01 }}
+                          whileTap={{ scale: 0.97 }}
+                          onClick={() => setActiveTab('verified')}
+                          className="ios-glass ios-glass-interactive group flex items-center justify-between gap-4 rounded-[24px] p-5 text-left"
+                        >
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-500/15">
+                              <VerifiedBadge size="md" />
+                            </div>
+                            <div>
+                              <p className="font-display text-base font-semibold text-[#F5F5F7]">
+                                Verified Girls ({verifiedCount})
+                              </p>
+                              <p className="text-xs text-[#9A9AA4]">
+                                Blue-tick selfie-verified creators
+                              </p>
+                            </div>
+                          </div>
+                          <ArrowRight className="h-4 w-4 text-[#9A9AA4] transition-transform group-hover:translate-x-1 group-hover:text-white" />
+                        </motion.button>
+
+                        <motion.button
+                          type="button"
+                          whileHover={{ y: -3, scale: 1.01 }}
+                          whileTap={{ scale: 0.97 }}
+                          onClick={() => setActiveTab('membership')}
+                          className="ios-glass ios-glass-interactive group flex items-center justify-between gap-4 rounded-[24px] p-5 text-left"
+                        >
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
+                              <Crown className="h-6 w-6" />
+                            </div>
+                            <div>
+                              <p className="font-display text-base font-semibold text-[#F5F5F7]">
+                                VIP Membership
+                              </p>
+                              <p className="text-xs text-[#9A9AA4]">
+                                Up to 30% off calls &amp; bonus coins
+                              </p>
+                            </div>
+                          </div>
+                          <ArrowRight className="h-4 w-4 text-[#9A9AA4] transition-transform group-hover:translate-x-1 group-hover:text-white" />
+                        </motion.button>
+                      </div>
+
                       {/* Visitor Welcome & Platform Perks Strip */}
-                      <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                        className="ios-glass ios-glass-interactive mb-8 grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-[24px] p-4 sm:p-5"
-                      >
+                      <div className="ios-glass grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-[22px] p-4 sm:p-5">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FF2D55]/15 text-[#FF2D55]">
-                            <Coins className="h-5 w-5" />
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FF2D55]/15 text-[#FF2D55]">
+                            <Coins className="h-4 w-4" />
                           </div>
                           <div>
                             <p className="text-xs font-semibold text-[#F5F5F7]">50 Free Welcome Coins</p>
@@ -958,8 +1019,8 @@ export default function App() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-500/15">
-                            <VerifiedBadge size="md" />
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15">
+                            <VerifiedBadge size="sm" />
                           </div>
                           <div>
                             <p className="text-xs font-semibold text-[#F5F5F7]">Blue-Tick Verified Creators</p>
@@ -968,180 +1029,58 @@ export default function App() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-400">
-                            <MessageCircle className="h-5 w-5" />
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-400">
+                            <MessageCircle className="h-4 w-4" />
                           </div>
                           <div>
                             <p className="text-xs font-semibold text-[#F5F5F7]">Chat First, Call Anytime</p>
                             <p className="text-[11px] text-[#9A9AA4]">Text free, pay only for live minutes</p>
                           </div>
                         </div>
-                      </motion.div>
-
-                      <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
-                        <div>
-                          <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F5F5F7]">
-                            Live Creators & Chat Rooms
-                          </h2>
-                          <p className="mt-1 text-xs text-[#9A9AA4]">
-                            Message anyone first or connect live over audio and video.
-                          </p>
-                        </div>
-
-                        {/* iOS Control Center Filter Strip */}
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div className="relative">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9A9AA4]" />
-                            <input
-                              type="search"
-                              value={searchQuery}
-                              onChange={(e) => setSearchQuery(e.target.value)}
-                              placeholder="Search name, city, topic..."
-                              className="ios-glass-control w-56 rounded-[15px] py-2.5 pl-8 pr-3 text-xs text-[#F5F5F7] placeholder:text-[#6B6B76] focus:border-[#FF2D55] focus:outline-none"
-                            />
-                          </div>
-
-                          <div className="ios-glass-control flex items-center gap-1 rounded-[16px] p-1 overflow-x-auto">
-                            {(
-                              [
-                                { id: 'all', label: 'All', icon: Users },
-                                { id: 'online', label: `Online (${onlineCount})`, icon: Radio },
-                                { id: 'video', label: 'Video', icon: Video },
-                                { id: 'saved', label: `Saved (${favoriteHostIds.length})`, icon: Heart },
-                              ] as const
-                            ).map((seg) => {
-                              const SegIcon = seg.icon;
-                              const isSelected = availabilityFilter === seg.id;
-                              return (
-                                <motion.button
-                                  key={seg.id}
-                                  type="button"
-                                  whileTap={{ scale: 0.94 }}
-                                  onClick={() => setAvailabilityFilter(seg.id)}
-                                  className={`relative inline-flex min-h-[34px] items-center gap-1.5 rounded-[12px] px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                                    isSelected ? 'text-white' : 'text-[#9A9AA4] hover:text-white'
-                                  }`}
-                                >
-                                  {isSelected && (
-                                    <motion.span
-                                      layoutId="ios-filter-pill"
-                                      transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                                      className="absolute inset-0 rounded-[12px] bg-[#FF2D55] shadow-md shadow-[#FF2D55]/30"
-                                    />
-                                  )}
-                                  <motion.span
-                                    animate={{
-                                      scale: isSelected ? 1.12 : 0.95,
-                                      rotate: isSelected ? 0 : -6,
-                                    }}
-                                    transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-                                    className="relative z-10 flex items-center"
-                                  >
-                                    <SegIcon className="h-3.5 w-3.5" />
-                                  </motion.span>
-                                  <span className="relative z-10">{seg.label}</span>
-                                </motion.button>
-                              );
-                            })}
-                          </div>
-
-                          <select
-                            aria-label="Filter by language"
-                            value={languageFilter}
-                            onChange={(e) => setLanguageFilter(e.target.value)}
-                            className="ios-glass-control rounded-[15px] px-3.5 py-2.5 text-xs text-[#F5F5F7] focus:border-[#FF2D55] focus:outline-none"
-                          >
-                            {availableLanguages.map((lang) => (
-                              <option key={lang} value={lang}>
-                                {lang === 'All' ? 'All Languages' : lang}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
                       </div>
-
-                      {/* Topic Vibe Selector Strip */}
-                      {availableTopics.length > 1 && (
-                        <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-1">
-                          {availableTopics.map((topic) => {
-                            const active = topicFilter === topic;
-                            return (
-                              <motion.button
-                                key={topic}
-                                type="button"
-                                whileTap={{ scale: 0.94 }}
-                                onClick={() => setTopicFilter(topic)}
-                                className={`shrink-0 rounded-[14px] px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                                  active
-                                    ? 'bg-[#FF2D55]/22 text-[#FF2D55] border border-[#FF2D55]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
-                                    : 'ios-glass-control text-[#9A9AA4] hover:text-white'
-                                }`}
-                              >
-                                {topic === 'All' ? 'All Vibes' : topic}
-                              </motion.button>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {loadingBootstrap ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                          {[1, 2, 3].map((n) => (
-                            <div
-                              key={n}
-                              className="ios-glass h-[460px] rounded-[24px]"
-                            />
-                          ))}
-                        </div>
-                      ) : filteredHosts.length === 0 ? (
-                        <div className="ios-glass rounded-[24px] p-12 text-center">
-                          <p className="text-sm text-[#9A9AA4]">
-                            {availabilityFilter === 'saved'
-                              ? 'No saved creators yet. Tap the heart icon on any creator card to bookmark them.'
-                              : 'No hosts match your current filter.'}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAvailabilityFilter('all');
-                              setLanguageFilter('All');
-                              setTopicFilter('All');
-                              setSearchQuery('');
-                            }}
-                            className="mt-4 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10"
-                          >
-                            Reset Filters
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                          {filteredHosts.map((host, idx) => (
-                            <HostCard
-                              key={host.id}
-                              host={host}
-                              index={idx}
-                              isOwnHost={Boolean(user && host.ownerUserId === user.id)}
-                              isFavorite={favoriteHostIds.includes(host.id)}
-                              onToggleFavorite={handleToggleFavorite}
-                              onCall={handleStartCall}
-                              onChatHost={handleChatHost}
-                              onRequestCallback={handleRequestCallback}
-                              onSelectHost={setSelectedHost}
-                            />
-                          ))}
-                        </div>
-                      )}
                     </section>
-
-                    <MembershipShowcase
-                      user={user}
-                      plans={membershipPlans}
-                      heroPosterUrl={membershipHeroPosterUrl}
-                      settings={settings}
-                      onOpenAuth={() => setAuthModalOpen(true)}
-                      onSubscribe={handleSubscribeMembership}
-                    />
                   </>
+                )}
+
+                {!isHostAccount && activeTab === 'live' && (
+                  <LiveSectionView
+                    hosts={hosts}
+                    user={user}
+                    loading={loadingBootstrap}
+                    favoriteHostIds={favoriteHostIds}
+                    onToggleFavorite={handleToggleFavorite}
+                    onCall={handleStartCall}
+                    onChatHost={handleChatHost}
+                    onRequestCallback={handleRequestCallback}
+                    onSelectHost={setSelectedHost}
+                    onInstantMatch={handleInstantMatch}
+                    onGoToVerified={() => setActiveTab('verified')}
+                  />
+                )}
+
+                {!isHostAccount && activeTab === 'verified' && (
+                  <VerifiedGirlsView
+                    hosts={hosts}
+                    user={user}
+                    loading={loadingBootstrap}
+                    favoriteHostIds={favoriteHostIds}
+                    onToggleFavorite={handleToggleFavorite}
+                    onCall={handleStartCall}
+                    onChatHost={handleChatHost}
+                    onRequestCallback={handleRequestCallback}
+                    onSelectHost={setSelectedHost}
+                  />
+                )}
+
+                {!isHostAccount && activeTab === 'membership' && (
+                  <MembershipShowcase
+                    user={user}
+                    plans={membershipPlans}
+                    heroPosterUrl={membershipHeroPosterUrl}
+                    settings={settings}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                    onSubscribe={handleSubscribeMembership}
+                  />
                 )}
 
                 {activeTab === 'chats' && (
@@ -1177,7 +1116,8 @@ export default function App() {
                     onOpenSupport={() => setSupportModalOpen(true)}
                     onOpenChangePassword={() => setChangePasswordOpen(true)}
                     onNavigateChats={() => setActiveTab('chats')}
-                    onNavigateDiscover={() => setActiveTab('discover')}
+                    onNavigateDiscover={() => setActiveTab('verified')}
+                    onNavigateMembership={() => setActiveTab('membership')}
                   />
                 )}
 

@@ -63,7 +63,13 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
         {items.map((item) => {
           const Icon = item.icon;
           const ActiveIcon = item.activeIcon;
-          const isActive = !ownerMode && activeTab === item.id;
+          const isDiscoverySection =
+            item.id === 'discover' &&
+            (activeTab === 'discover' ||
+              activeTab === 'live' ||
+              activeTab === 'verified' ||
+              activeTab === 'membership');
+          const isActive = !ownerMode && (activeTab === item.id || isDiscoverySection);
           return (
             <motion.button
               key={item.id}
