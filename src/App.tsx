@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Coins, Crown, MessageCircle, Radio } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { AppLaunchSplash } from './components/AppLaunchSplash';
 import { AuthModal } from './components/AuthModal';
 import { BottomTabBar } from './components/BottomTabBar';
 import { CallbackModal } from './components/CallbackModal';
@@ -96,7 +97,8 @@ export default function App() {
     return [];
   });
 
-  // Modals & notifications
+  // Modals, launch animation & notifications
+  const [showLaunchSplash, setShowLaunchSplash] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [selectedHost, setSelectedHost] = useState<HostProfile | null>(null);
   const [callbackTarget, setCallbackTarget] = useState<HostProfile | null>(null);
@@ -825,6 +827,15 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {showLaunchSplash && (
+          <AppLaunchSplash
+            key="milaap-launch-splash"
+            onComplete={() => setShowLaunchSplash(false)}
+          />
+        )}
+      </AnimatePresence>
+
       <div className="relative min-h-screen flex flex-col text-[#F5F5F7] overflow-x-hidden">
         {/* Dynamic Ambient Liquid Aura Layer for iOS Glass Refraction */}
         <div
