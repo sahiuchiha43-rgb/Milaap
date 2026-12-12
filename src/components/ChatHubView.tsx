@@ -178,7 +178,7 @@ export const ChatHubView: React.FC<ChatHubViewProps> = ({
         </div>
       </div>
 
-      {/* Quick Start Horizontal Creator Circles */}
+      {/* iOS Quick-Start Squircle Creator Dock */}
       {quickSuggestHosts.length > 0 && (
         <div className="mb-5 flex items-center gap-3 overflow-x-auto pb-1">
           {quickSuggestHosts.map((h) => {
@@ -187,15 +187,19 @@ export const ChatHubView: React.FC<ChatHubViewProps> = ({
               <motion.button
                 key={h.id}
                 type="button"
-                whileTap={{ scale: 0.93 }}
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.94 }}
                 onClick={() => onSelectPeer(h.ownerUserId)}
-                className={`flex shrink-0 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left transition-colors min-h-[44px] ${
+                className={`flex shrink-0 items-center gap-2.5 rounded-[18px] px-3 py-2 text-left transition-all min-h-[48px] ${
                   isSelected
-                    ? 'border-[#FF2D55]/50 bg-[#FF2D55]/15'
-                    : 'border-white/10 bg-[#16161D]/80 hover:bg-white/5'
+                    ? 'border border-[#FF2D55]/50 bg-[#FF2D55]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]'
+                    : 'ios-glass-control hover:border-white/30'
                 }`}
               >
-                <div className="relative h-8 w-8 overflow-hidden rounded-full bg-[#1D1A24] shrink-0">
+                <div
+                  data-keep-dark="true"
+                  className="relative h-9 w-9 overflow-hidden rounded-[12px] border border-white/20 bg-[#1D1A24] shrink-0"
+                >
                   {h.avatarUrl ? (
                     <img
                       src={h.avatarUrl}
@@ -213,7 +217,7 @@ export const ChatHubView: React.FC<ChatHubViewProps> = ({
                   <p className="text-xs font-semibold text-[#F5F5F7] truncate max-w-[96px]">
                     {h.displayName.split(' ')[0]}
                   </p>
-                  <p className="text-[10.5px] text-[#9A9AA4]">
+                  <p className={`text-[10.5px] ${h.isOnline ? 'text-emerald-400 font-medium' : 'text-[#9A9AA4]'}`}>
                     {h.isOnline ? 'Online' : 'Message'}
                   </p>
                 </div>

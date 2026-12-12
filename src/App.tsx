@@ -929,6 +929,8 @@ export default function App() {
                       onlineCount={onlineCount}
                       isSignedIn={Boolean(user)}
                       onSelectStoryHost={setSelectedHost}
+                      onChatHost={handleChatHost}
+                      onCallHost={handleStartCall}
                       onInstantMatch={handleInstantMatch}
                       onOpenChats={() => {
                         setOwnerMode(false);
@@ -986,7 +988,7 @@ export default function App() {
                           </p>
                         </div>
 
-                        {/* Filter Controls */}
+                        {/* iOS Control Center Filter Strip */}
                         <div className="flex flex-wrap items-center gap-3">
                           <div className="relative">
                             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9A9AA4]" />
@@ -995,11 +997,11 @@ export default function App() {
                               value={searchQuery}
                               onChange={(e) => setSearchQuery(e.target.value)}
                               placeholder="Search name, city, topic..."
-                              className="w-56 rounded-xl border border-white/12 bg-[#16161D]/80 py-2 pl-8 pr-3 text-xs text-[#F5F5F7] placeholder:text-[#6B6B76] focus:border-[#FF2D55] focus:outline-none backdrop-blur-xl"
+                              className="ios-glass-control w-56 rounded-[15px] py-2.5 pl-8 pr-3 text-xs text-[#F5F5F7] placeholder:text-[#6B6B76] focus:border-[#FF2D55] focus:outline-none"
                             />
                           </div>
 
-                          <div className="flex items-center gap-1 rounded-xl bg-[#16161D]/80 p-1 border border-white/12 backdrop-blur-xl overflow-x-auto">
+                          <div className="ios-glass-control flex items-center gap-1 rounded-[16px] p-1 overflow-x-auto">
                             {(
                               [
                                 { id: 'all', label: 'All', icon: Users },
@@ -1016,7 +1018,7 @@ export default function App() {
                                   type="button"
                                   whileTap={{ scale: 0.94 }}
                                   onClick={() => setAvailabilityFilter(seg.id)}
-                                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                                  className={`relative inline-flex min-h-[34px] items-center gap-1.5 rounded-[12px] px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                                     isSelected ? 'text-white' : 'text-[#9A9AA4] hover:text-white'
                                   }`}
                                 >
@@ -1024,7 +1026,7 @@ export default function App() {
                                     <motion.span
                                       layoutId="ios-filter-pill"
                                       transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                                      className="absolute inset-0 rounded-lg bg-[#FF2D55]"
+                                      className="absolute inset-0 rounded-[12px] bg-[#FF2D55] shadow-md shadow-[#FF2D55]/30"
                                     />
                                   )}
                                   <motion.span
@@ -1047,7 +1049,7 @@ export default function App() {
                             aria-label="Filter by language"
                             value={languageFilter}
                             onChange={(e) => setLanguageFilter(e.target.value)}
-                            className="rounded-xl border border-white/12 bg-[#16161D]/80 px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#FF2D55] focus:outline-none backdrop-blur-xl"
+                            className="ios-glass-control rounded-[15px] px-3.5 py-2.5 text-xs text-[#F5F5F7] focus:border-[#FF2D55] focus:outline-none"
                           >
                             {availableLanguages.map((lang) => (
                               <option key={lang} value={lang}>
@@ -1069,10 +1071,10 @@ export default function App() {
                                 type="button"
                                 whileTap={{ scale: 0.94 }}
                                 onClick={() => setTopicFilter(topic)}
-                                className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                                className={`shrink-0 rounded-[14px] px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                                   active
-                                    ? 'bg-[#FF2D55]/20 text-[#FF2D55] border border-[#FF2D55]/35'
-                                    : 'border border-white/10 bg-white/[0.04] text-[#9A9AA4] hover:text-white'
+                                    ? 'bg-[#FF2D55]/22 text-[#FF2D55] border border-[#FF2D55]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+                                    : 'ios-glass-control text-[#9A9AA4] hover:text-white'
                                 }`}
                               >
                                 {topic === 'All' ? 'All Vibes' : topic}
@@ -1228,7 +1230,7 @@ export default function App() {
             )}
         </main>
 
-        <footer className="border-t border-white/10 bg-[#08080C]/80 pb-24">
+        <footer className="border-t border-white/12 bg-[#08080F]/60 backdrop-blur-2xl pb-24">
           <div className="mx-auto max-w-[1280px] px-5 sm:px-6 py-6 text-xs text-[#9A9AA4]">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <span>Milaap · 18+ Live Social Chat, Audio & Video</span>

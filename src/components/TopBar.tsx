@@ -110,26 +110,26 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 h-[54px] border-b border-white/[0.12] bg-[#0B0B10]/65 backdrop-blur-2xl backdrop-saturate-180 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors duration-200">
+    <header className="sticky top-0 z-30 h-[56px] border-b border-white/[0.15] bg-[#0B0B14]/60 backdrop-blur-3xl backdrop-saturate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_10px_30px_-18px_rgba(0,0,0,0.75)] transition-colors duration-200">
       <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-6">
         <motion.button
           type="button"
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.95 }}
           onClick={() => onSelectTab(isHostAccount ? 'desk' : 'discover')}
-          className="font-display text-[22px] font-bold tracking-[-0.03em] text-[#F5F5F7] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55] rounded"
+          className="font-display text-[22px] font-bold tracking-[-0.035em] text-[#F5F5F7] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55] rounded-lg"
         >
           Milaap
         </motion.button>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <motion.button
             type="button"
             whileTap={{ scale: 0.88 }}
             onClick={onOpenSupport}
             aria-label="Telegram Support @Milaapsupport"
             title="Telegram Support (@Milaapsupport)"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/5 hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            className="ios-glass-control flex h-10 w-10 items-center justify-center rounded-[14px] hover:border-white/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
           >
             <TelegramIcon className="h-5 w-5" />
           </motion.button>
@@ -139,8 +139,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             whileTap={{ scale: 0.88 }}
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
-            title={theme === 'dark' ? 'Light Theme' : 'Dark Theme'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-[#F5F5F7] hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55]"
+            title={theme === 'dark' ? 'iOS Light Glass' : 'iOS Dark Glass'}
+            className="ios-glass-control flex h-10 w-10 items-center justify-center rounded-[14px] text-[#F5F5F7] hover:border-white/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55]"
           >
             <AnimatePresence mode="wait" initial={false}>
               {theme === 'dark' ? (

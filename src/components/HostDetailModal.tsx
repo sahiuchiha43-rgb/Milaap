@@ -44,13 +44,17 @@ export const HostDetailModal: React.FC<HostDetailModalProps> = ({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 20, scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-        className="ios-glass relative w-full max-w-2xl overflow-hidden rounded-t-[28px] sm:rounded-[28px] shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="ios-glass-sheet relative w-full max-w-2xl overflow-hidden rounded-t-[32px] sm:rounded-[32px] shadow-2xl max-h-[90vh] overflow-y-auto"
       >
+        <div
+          aria-hidden="true"
+          className="sm:hidden mx-auto mt-2.5 mb-1 h-1.5 w-10 rounded-full bg-white/30"
+        />
         <button
           type="button"
           onClick={onClose}
           aria-label="Close profile"
-          className="absolute right-4 top-4 z-10 rounded-full bg-black/60 p-2 text-white/80 hover:bg-black/80 hover:text-white transition-colors backdrop-blur-md"
+          className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-[14px] border border-white/20 bg-black/50 text-white/85 hover:bg-black/75 hover:text-white transition-colors backdrop-blur-xl"
         >
           <X className="h-4 w-4" />
         </button>

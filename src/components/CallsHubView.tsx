@@ -25,12 +25,12 @@ export const CallsHubView: React.FC<CallsHubViewProps> = ({
   return (
     <div className="mx-auto max-w-[1280px]">
       <div className="px-5 sm:px-6 pt-6 flex items-center justify-between gap-4">
-        <div className="inline-flex items-center gap-1 rounded-2xl border border-white/12 bg-[#16161D]/80 p-1 backdrop-blur-xl">
+        <div className="ios-glass-control inline-flex items-center gap-1 rounded-[18px] p-1">
           <motion.button
             type="button"
             whileTap={{ scale: 0.95 }}
             onClick={() => setSubTab('callbacks')}
-            className={`relative inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`relative inline-flex min-h-[38px] items-center gap-1.5 rounded-[14px] px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
               subTab === 'callbacks' ? 'text-white' : 'text-[#9A9AA4] hover:text-white'
             }`}
           >
@@ -38,7 +38,7 @@ export const CallsHubView: React.FC<CallsHubViewProps> = ({
               <motion.span
                 layoutId="calls-subtab-pill"
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                className="absolute inset-0 rounded-xl bg-[#FF2D55]"
+                className="absolute inset-0 rounded-[14px] bg-[#FF2D55] shadow-md shadow-[#FF2D55]/30"
               />
             )}
             <CalendarClock className="relative z-10 h-3.5 w-3.5" />

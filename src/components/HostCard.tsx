@@ -52,8 +52,9 @@ export const HostCard: React.FC<HostCardProps> = ({
         ease: [0.16, 1, 0.3, 1],
       }}
       whileHover={{ y: -5, scale: 1.012 }}
-      className="ios-glass ios-glass-interactive group flex flex-col overflow-hidden rounded-[26px]"
+      className="ios-glass ios-glass-interactive group flex flex-col overflow-hidden rounded-[30px]"
     >
+      {/* iOS Contact Poster Portrait with Frosted Liquid Glass Bottom Overlay */}
       <div
         role="button"
         tabIndex={0}
@@ -65,7 +66,7 @@ export const HostCard: React.FC<HostCardProps> = ({
             onSelectHost(host);
           }
         }}
-        className="relative aspect-[3/4] w-full cursor-pointer overflow-hidden bg-[#1D1A24] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55]"
+        className="relative aspect-[3/4] w-full cursor-pointer overflow-hidden bg-[#161622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2D55]"
       >
         {host.avatarUrl && !imgError ? (
           <img
@@ -96,18 +97,18 @@ export const HostCard: React.FC<HostCardProps> = ({
           </div>
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-[#08080C] via-black/25 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/15" />
 
         {onToggleFavorite && !isOwnHost && (
           <motion.button
             type="button"
-            whileTap={{ scale: 0.82 }}
+            whileTap={{ scale: 0.84 }}
             onClick={(e) => {
               e.stopPropagation();
               onToggleFavorite(host.id);
             }}
             aria-label={isFavorite ? 'Remove from favorites' : 'Save to favorites'}
-            className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur-md hover:bg-black/65 transition-colors"
+            className="absolute right-3.5 top-3.5 z-10 flex h-11 w-11 items-center justify-center rounded-[15px] border border-white/25 bg-black/40 text-white backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:bg-black/60 transition-colors"
           >
             <Heart
               className={`h-4 w-4 transition-colors ${
@@ -117,9 +118,12 @@ export const HostCard: React.FC<HostCardProps> = ({
           </motion.button>
         )}
 
-        <div className="absolute bottom-4 left-4 right-4">
-          <div className="flex items-center justify-between gap-2 text-xs text-white/85 mb-1">
-            <span>{statusText}</span>
+        {/* iOS Liquid Glass Frosted Poster Footer */}
+        <div className="absolute inset-x-3 bottom-3 rounded-[20px] border border-white/22 bg-black/42 px-4 py-3 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]">
+          <div className="flex items-center justify-between gap-2 text-[11.5px] text-white/85 mb-0.5">
+            <span className={host.isOnline && !host.isBusy ? 'font-semibold text-emerald-300' : ''}>
+              {statusText}
+            </span>
             <span className="inline-flex items-center gap-1 tabular-nums">
               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
               <span>{host.rating.toFixed(1)}</span>
@@ -128,7 +132,7 @@ export const HostCard: React.FC<HostCardProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <h3 className="font-display text-xl font-semibold text-white truncate">
+            <h3 className="font-display text-lg font-semibold text-white truncate">
               {host.displayName}
             </h3>
             {host.verificationStatus === 'verified' && <VerifiedBadge size="sm" />}
@@ -138,7 +142,7 @@ export const HostCard: React.FC<HostCardProps> = ({
 
       <div className="flex flex-1 flex-col justify-between p-5">
         <div>
-          <p className="text-xs text-[#9A9AA4] truncate mb-2">
+          <p className="text-xs text-[#9A9AA4] truncate mb-1.5">
             {host.city} · {host.languages.join(' · ')}
             {host.topics.length > 0 ? ` · ${host.topics.slice(0, 2).join(' · ')}` : ''}
           </p>
@@ -147,7 +151,7 @@ export const HostCard: React.FC<HostCardProps> = ({
           </p>
         </div>
 
-        <div className="border-t border-white/10 pt-4">
+        <div className="border-t border-white/10 pt-3.5">
           <div className="flex items-center justify-between text-xs mb-3.5 tabular-nums">
             <div>
               <span className="text-[#9A9AA4]">Audio </span>
@@ -172,7 +176,7 @@ export const HostCard: React.FC<HostCardProps> = ({
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={() => onSelectHost(host)}
-              className="w-full min-h-[42px] rounded-[14px] border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors"
+              className="w-full min-h-[44px] rounded-[16px] border border-white/18 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/12 transition-colors"
             >
               Your Host Profile
             </motion.button>
@@ -182,7 +186,7 @@ export const HostCard: React.FC<HostCardProps> = ({
                 type="button"
                 whileTap={{ scale: 0.94 }}
                 onClick={() => onChatHost(host)}
-                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-[16px] border border-white/18 bg-white/[0.06] px-3.5 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/12 transition-colors whitespace-nowrap"
                 title="Direct Chat"
               >
                 <MessageCircle className="h-3.5 w-3.5 text-[#FF2D55]" />
@@ -192,7 +196,7 @@ export const HostCard: React.FC<HostCardProps> = ({
                 type="button"
                 whileTap={{ scale: 0.94 }}
                 onClick={() => onCall(host, 'audio')}
-                className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors whitespace-nowrap"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-[16px] border border-white/18 bg-white/[0.06] px-3 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/12 transition-colors whitespace-nowrap"
               >
                 <Phone className="h-3.5 w-3.5" />
                 <span>Audio</span>
@@ -202,7 +206,7 @@ export const HostCard: React.FC<HostCardProps> = ({
                   type="button"
                   whileTap={{ scale: 0.94 }}
                   onClick={() => onCall(host, 'video')}
-                  className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] bg-[#FF2D55] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[#E11D48] transition-colors whitespace-nowrap"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-[16px] bg-[#FF2D55] px-3 py-2.5 text-xs font-semibold text-white shadow-md shadow-[#FF2D55]/25 hover:bg-[#E11D48] transition-colors whitespace-nowrap"
                 >
                   <Video className="h-3.5 w-3.5" />
                   <span>Video</span>
@@ -215,7 +219,7 @@ export const HostCard: React.FC<HostCardProps> = ({
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => onChatHost(host)}
-                className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] bg-[#FF2D55] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[#E11D48] transition-colors whitespace-nowrap"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-[16px] bg-[#FF2D55] px-3 py-2.5 text-xs font-semibold text-white shadow-md shadow-[#FF2D55]/25 hover:bg-[#E11D48] transition-colors whitespace-nowrap"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 <span>Chat Now</span>
@@ -224,7 +228,7 @@ export const HostCard: React.FC<HostCardProps> = ({
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => onRequestCallback(host)}
-                className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-[14px] border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/10 transition-colors whitespace-nowrap"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-[16px] border border-white/18 bg-white/[0.06] px-3 py-2.5 text-xs font-semibold text-[#F5F5F7] hover:bg-white/12 transition-colors whitespace-nowrap"
               >
                 <Calendar className="h-3.5 w-3.5" />
                 <span>{host.isBusy ? 'Busy · Callback' : 'Callback'}</span>
